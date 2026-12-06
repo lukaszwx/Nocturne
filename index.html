@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#060606">
-<meta name="description" content="NOCTURNE v0.6, an interactive generative study in light, gravity and resonance.">
-<title>NOCTURNE / GPU / 006</title>
+<meta name="description" content="KATA — playground de matéria programável.">
+<title>KATA — Play with matter</title>
+<link rel="icon" href="/branding/fragment.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -13,18 +14,18 @@
   <canvas id="art" aria-label="Interactive matter study. Move the pointer to guide light, hold to accumulate force, release to trigger a burst, and use pinch or the mouse wheel to change scale."></canvas>
   <div class="ambient" id="ambient"></div>
   <div class="pulse" id="pulse"></div>
-  <div class="frame"></div>
+  
   <div class="cross" id="cross"></div>
   <header class="top">
-    <div class="brand"><i class="mark"></i><span>NOCTURNE</span></div>
+    <div class="brand"><img class="kata-mark" src="/branding/fragment.svg" alt=""><span>KATA</span></div>
     <div class="utility">
       <button class="toggle" id="langToggle" aria-label="Change language">PT / EN</button><button class="toggle" id="colorToggle" aria-expanded="false" aria-controls="colors">Color</button><button class="toggle" id="audioToggle" aria-pressed="false">Audio Off</button>
-      <div class="meta"><span>An optical study / 006</span><span>Living matter</span></div>
+      
     </div>
   </header>
 
   <aside id="library" class="library" hidden aria-label="Preset library"><div class="libhead"><span id="libTitle">MATTER ARCHIVE / 01</span><button id="closeLibrary" aria-label="Close">×</button></div><div id="presetList"></div><button id="rebuild" class="rebuild">↻ Rebuild sculpture</button></aside>
-  <nav class="modes" aria-label="Mode"><button id="actsMode" aria-pressed="true">Acts</button><button id="constructionMode" aria-pressed="false">Constructions</button></nav>
+  <nav hidden class="modes" aria-label="Mode"><button id="actsMode" aria-pressed="true">Acts</button><button id="constructionMode" aria-pressed="false">Constructions</button></nav>
   <section id="construction" hidden><div id="constructionLabel"></div><div class="selector"><button id="prevShape" aria-label="Previous">‹</button><h2 id="shapeName"></h2><button id="nextShape" aria-label="Next">›</button></div><div id="shapeCount"></div><div class="assembly"><i id="assemblyFill"></i></div><div class="actions"><button id="replay">Rebuild</button><button id="presetToggle" aria-expanded="false" aria-controls="library">Library</button></div></section>
   <aside id="colors" hidden><button id="closeColors" aria-label="Close">×</button><label id="colorLabel" for="hue">Color</label><div id="wheel" role="presentation"><i id="wheelDot"></i></div><input id="hue" type="range" min="0" max="359" value="8" aria-label="Hue"><label id="strengthLabel" for="strength">Intensity</label><input id="strength" type="range" min="0" max="100" value="85"><button id="resetColor">Original</button></aside>
   <section class="copy" id="copy">
@@ -54,6 +55,6 @@
   <div class="sr" aria-live="polite" id="live"></div>
 <a href="https://github.com/drcollect/collect-cars" target="_blank" rel="noopener noreferrer" style="position:absolute;right:24px;bottom:5px;z-index:10;color:#aaa;font:9px monospace">Hypercar: Collect Cars · CC BY 4.0</a>
 </main>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./src/app/main.ts"></script>
 </body>
 </html>
