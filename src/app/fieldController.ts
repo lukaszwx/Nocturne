@@ -189,11 +189,12 @@ function sampleMotion(p:Fragment,progress:number,replay:boolean):Point3{const de
 function prepareGpu(){if(!gpu?.active||preset==='none')return;for(let i=0;i<COUNT;i++){const p=pts[i],d=p.target||(p.target=presetPoint(preset,p,0)),o=p.origin||d;gpu.data.set([d[0],d[1],d[2],p.v,preset==='can'&&p.can?(p.can.logo?1:0):preset==='car'&&p.car?p.car.light:p.u>.9?1:0],i*5);gpu.motionData.set([o[0],o[1],o[2],p.arcX,p.arcY,p.arcZ,p.stage],i*7)}gpu.upload(COUNT);gpuShape=preset;gpuReplay=replaying;gpuStart=build;}
 function captureAssembly(scatter=false){gpu?.resetMatter();for(const p of pts){const q=gpu?.active&&gpuShape?sampleMotion(p,gpuStart,gpuReplay):p.current||presetPoint(previousPreset,p,last*.001);p.origin=[...q];p.target=null;p.arcX=Math.cos(p.a);p.arcY=Math.sin(p.a);p.arcZ=Math.sin(p.b);p.stage=stageFor(p,preset)}replaying=scatter;gpuShape=null;}
 function useGpuSafe(){return !!gpu?.active}
-let lastPaint=0;
+let lastPaint=0,venomResolution=1,venomFrames=0,venomAvg=16.7,venomLast=0;
 function render(now:number){
   if(document.hidden){last=now;requestAnimationFrame(render);return;}
   const activeMotion=hold||Math.abs(yawVelocity)+Math.abs(pitchVelocity)>.003||build<1||burst>.04;
-  if(mobileBudget&&!activeMotion&&now-lastPaint<31){requestAnimationFrame(render);return;}lastPaint=now;
+  if(mobileBudget&&preset!=='can'&&!activeMotion&&now-lastPaint<31){requestAnimationFrame(render);return;}lastPaint=now;
+  if(mobileBudget&&preset==='can'){const vdt=venomLast?Math.min(70,now-venomLast):16.7;venomLast=now;venomAvg+=(vdt-venomAvg)*.1;if(++venomFrames%20===0){if(venomAvg>20)venomResolution=Math.max(.65,venomResolution-.1);else if(venomAvg<17.5)venomResolution=Math.min(1,venomResolution+.05);}}else{venomLast=0;venomFrames=0;venomAvg=16.7;}
  const state=useExperience.getState();
   const raw=now-last||16;const dt=Math.min(65,raw);last=now;frameAvg+=(Math.min(raw,100)-frameAvg)*.035;if(!reduced&&activeMotion&&++renderCount%15===0){if(frameAvg>29)quality=Math.max(.35,quality-.15);else if(frameAvg<17.5)quality=Math.min(1,quality+.035)}
   const t=reduced?0:now*.001;build=Math.min(1,build+dt*.00135);if(mode==='construction')assemblyFill.style.transform='scaleX('+build+')';
@@ -304,7 +305,7 @@ function render(now:number){
     }
   }
 
-  if(gpu?.active)gpu.draw(Math.floor(COUNT*quality),{w,h,cx:baseCx,cy:baseCy,lx,ly,size,yaw:rot,pitch:pitch+(mode==='construction'?0:(y-.5)*.4),dpr:pixelRatio(w,dpr),energy,construction:mode==='construction'?1:0,primary:preset==='car'?carPaint:preset==='can'?canBodyColor:particleColor,carActive:preset==='car'?1:0,carWheel:carWheels,carLight:carLights,carGlow,carExplode:preset==='car'?carExplode:0,carMode:preset==='car'?carMode:0,logoGlow:preset==='can'?logoGlow:0,accent:preset==='can'?logoColor:accentColor,logoSeparation:preset==='can'?logoSeparation:0,gpuMotion:resident?1:0,progress:build,replay:replaying?1:0,time:t,burst,act:scene,prevAct:prevScene,blend:blendEase,regen,pointScale:mobileBudget?.78:1,px:x,py:y,dx:dragX,dy:dragY,dt:dt*.001,touch:hold&&touchingMatter,force:forceIds.indexOf(state.force),intensity:state.intensity,memory:state.behavior==='free'?0:state.behavior==='unstable'?.25:1,impulse});
+  if(gpu?.active)gpu.draw(Math.floor(COUNT*quality),{w,h,cx:baseCx,cy:baseCy,lx,ly,size,yaw:rot,pitch:pitch+(mode==='construction'?0:(y-.5)*.4),dpr:mobileBudget&&preset==='can'?venomResolution:pixelRatio(w,dpr),energy,construction:mode==='construction'?1:0,primary:preset==='car'?carPaint:preset==='can'?canBodyColor:particleColor,carActive:preset==='car'?1:0,carWheel:carWheels,carLight:carLights,carGlow,carExplode:preset==='car'?carExplode:0,carMode:preset==='car'?carMode:0,logoGlow:preset==='can'?logoGlow:0,accent:preset==='can'?logoColor:accentColor,logoSeparation:preset==='can'?logoSeparation:0,gpuMotion:resident?1:0,progress:build,replay:replaying?1:0,time:t,burst,act:scene,prevAct:prevScene,blend:blendEase,regen,pointScale:mobileBudget?(preset==='can'?.95/venomResolution:.78):1,px:x,py:y,dx:dragX,dy:dragY,dt:dt*.001,touch:hold&&touchingMatter,force:forceIds.indexOf(state.force),intensity:state.intensity,memory:state.behavior==='free'?0:state.behavior==='unstable'?.25:1,impulse});
  impulse=0;
   if(!useGpu){ctx.globalAlpha=1;ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.64;ctx.imageSmoothingEnabled=true;ctx.drawImage(layer,0,0,w,h);ctx.restore();}
   if(!reduced&&!useGpu){
