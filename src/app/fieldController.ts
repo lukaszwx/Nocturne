@@ -34,7 +34,7 @@ const canvas = element<HTMLCanvasElement>('art');
 const ctx = context2d(canvas,{alpha:false,desynchronized:true});
 const layer=document.createElement('canvas'), bloom=context2d(layer);
 const assemblyFill=element('assemblyFill');
-let camX=.66,camY=.47,camSize=.38,camScale=1,quality=1,frameAvg=16.7;
+let camX=.66,camY=.47,camSize=.38,camScale=1,quality=.85,frameAvg=16.7;
 let renderCount=0;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const copy = element('copy');
@@ -58,7 +58,8 @@ let impulse=0;const forceIds:Force[]=['touch','attract','repel','burst','orbit',
 let touchingMatter=false,hold=false,energy=0,burst=0,scale=1,pulseAlpha=0,idle=0;
 let wheelAccum=0,turbulence=0,regen=0;
 
-const COUNT = innerWidth < 760 ? 6000 : 16000;
+const mobileBudget=matchMedia('(pointer: coarse)').matches||innerWidth<760;
+const COUNT = mobileBudget ? 4200 : 12000;
 const pts:Fragment[]=[];
 const gpu=createGpu(canvas,COUNT);
 let yaw=0,pitch=0,yawVelocity=0,pitchVelocity=0;
@@ -189,8 +190,9 @@ function prepareGpu(){if(!gpu?.active||preset==='none')return;for(let i=0;i<COUN
 function captureAssembly(scatter=false){for(const p of pts){const q=gpu?.active&&gpuShape?sampleMotion(p,gpuStart,gpuReplay):p.current||presetPoint(previousPreset,p,last*.001);p.origin=[...q];p.target=null;p.arcX=Math.cos(p.a);p.arcY=Math.sin(p.a);p.arcZ=Math.sin(p.b);p.stage=stageFor(p,preset)}replaying=scatter;gpuShape=null;}
 function useGpuSafe(){return !!gpu?.active}
 function render(now:number){
+  if(document.hidden){last=now;requestAnimationFrame(render);return;}
  const state=useExperience.getState();
-  const raw=now-last||16;const dt=Math.min(65,raw);last=now;frameAvg+=(Math.min(raw,100)-frameAvg)*.035;if(!reduced&&++renderCount%30===0){if(frameAvg>26)quality=Math.max(.25,quality-.12);else if(frameAvg<18)quality=Math.min(1,quality+.025)}
+  const raw=now-last||16;const dt=Math.min(65,raw);last=now;frameAvg+=(Math.min(raw,100)-frameAvg)*.035;if(!reduced&&++renderCount%15===0){if(frameAvg>23)quality=Math.max(.35,quality-.15);else if(frameAvg<17.5)quality=Math.min(1,quality+.035)}
   const t=reduced?0:now*.001;build=Math.min(1,build+dt*.00135);if(mode==='construction')assemblyFill.style.transform='scaleX('+build+')';
   const follow=1-Math.exp(-dt*.035);
   x += (px-x)*follow; y += (py-y)*follow;
@@ -299,7 +301,7 @@ function render(now:number){
     }
   }
 
-  if(gpu?.active)gpu.draw(Math.floor(COUNT*quality),{w,h,cx:baseCx,cy:baseCy,lx,ly,size,yaw:rot,pitch:pitch+(mode==='construction'?0:(y-.5)*.4),dpr:pixelRatio(w,dpr),energy,construction:mode==='construction'?1:0,primary:preset==='car'?carPaint:preset==='can'?canBodyColor:particleColor,carActive:preset==='car'?1:0,carWheel:carWheels,carLight:carLights,carGlow,carExplode:preset==='car'?carExplode:0,carMode:preset==='car'?carMode:0,logoGlow:preset==='can'?logoGlow:0,accent:preset==='can'?logoColor:accentColor,logoSeparation:preset==='can'?logoSeparation:0,gpuMotion:resident?1:0,progress:build,replay:replaying?1:0,time:t,burst,act:scene,prevAct:prevScene,blend:blendEase,regen,pointScale:w<760?.86:1,px:x,py:y,dx:dragX,dy:dragY,dt:dt*.001,touch:hold&&touchingMatter,force:forceIds.indexOf(state.force),intensity:state.intensity,memory:state.behavior==='free'?0:state.behavior==='unstable'?.25:1,impulse});
+  if(gpu?.active)gpu.draw(Math.floor(COUNT*quality),{w,h,cx:baseCx,cy:baseCy,lx,ly,size,yaw:rot,pitch:pitch+(mode==='construction'?0:(y-.5)*.4),dpr:pixelRatio(w,dpr),energy,construction:mode==='construction'?1:0,primary:preset==='car'?carPaint:preset==='can'?canBodyColor:particleColor,carActive:preset==='car'?1:0,carWheel:carWheels,carLight:carLights,carGlow,carExplode:preset==='car'?carExplode:0,carMode:preset==='car'?carMode:0,logoGlow:preset==='can'?logoGlow:0,accent:preset==='can'?logoColor:accentColor,logoSeparation:preset==='can'?logoSeparation:0,gpuMotion:resident?1:0,progress:build,replay:replaying?1:0,time:t,burst,act:scene,prevAct:prevScene,blend:blendEase,regen,pointScale:mobileBudget?.8:1,px:x,py:y,dx:dragX,dy:dragY,dt:dt*.001,touch:hold&&touchingMatter,force:forceIds.indexOf(state.force),intensity:state.intensity,memory:state.behavior==='free'?0:state.behavior==='unstable'?.25:1,impulse});
  impulse=0;
   if(!useGpu){ctx.globalAlpha=1;ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.64;ctx.imageSmoothingEnabled=true;ctx.drawImage(layer,0,0,w,h);ctx.restore();}
   if(!reduced&&!useGpu){
@@ -331,4 +333,4 @@ window.addEventListener('kata:burst',()=>{if(gpu?.livingActive)impulse=useExperi
 window.dispatchEvent(new CustomEvent('kata:capability',{detail:!!gpu?.livingActive}));
 requestAnimationFrame(render);
 // Warm the actual model after the first frame, without changing the visible shape.
-window.setTimeout(()=>void ensureCan(),350);window.setTimeout(()=>void ensureHypercar(),1800);
+// Signature assets are decoded only on selection; no competing startup downloads.
