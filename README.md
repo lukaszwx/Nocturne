@@ -61,3 +61,7 @@ Vite build pipeline, TypeScript gesture and pixel-ratio module (`engine/input.ts
 ## v0.7 / GPU-first
 
 Both acts and constructions now use GPU vertex shaders for procedural movement, with static seed buffers and geometry uploads only on construction changes. Mobile budget reduced to 6,000 points (16,000 desktop), with adaptive density and smaller point sprites; expensive fullscreen CSS compositing is disabled on the GPU path. Canvas fallback remains CPU-driven. Vite and a typed input module remain; full TypeScript conversion, Three.js and GSAP are not part of this release. No physical-device FPS or browser shader validation has been performed.
+
+## Hypercar asset
+
+Hypercar by [Collect Cars / drcollect](https://github.com/drcollect/collect-cars), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: surface resampling, coordinate normalization, particle staging and color treatment. The original uncompressed GLB is loaded from the source repository on first car selection, sampled once and discarded; native GPU renderer draws particles. A procedural fallback remains if loading fails. No actual browser load or FPS validation yet.
