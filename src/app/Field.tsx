@@ -1,3 +1,4 @@
+import {ForceDock} from './ForceDock';
 import React from 'react';
 export function Field(){return (<main>
   <canvas id="art" aria-label="Interactive matter study. Move the pointer to guide light, hold to accumulate force, release to trigger a burst, and use pinch or the mouse wheel to change scale."></canvas>
@@ -41,6 +42,7 @@ export function Field(){return (<main>
     <div className="stat"><span className="stat-label">Energy</span><span className="stat-value" id="energyLabel">00</span></div>
     <div className="stat"><span className="stat-label">Scale</span><span className="stat-value" id="scaleLabel">1.00</span></div>
   </aside>
+  <ForceDock />
   <div className="sr" aria-live="polite" id="live"></div>
 <a href="https://github.com/drcollect/collect-cars" target="_blank" rel="noopener noreferrer" style={{position:"absolute",right:24,bottom:5,zIndex:10,color:"#aaa",font:"9px monospace"}}>Hypercar: Collect Cars · CC BY 4.0</a>
 </main>);}
