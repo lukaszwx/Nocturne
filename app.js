@@ -1,5 +1,6 @@
 import {geometryPoint} from "./geometry.js";
 import {createGpu} from "./gpu.js";
+let hypercarReady=false,hypercarLoading=false;
 import {dragDelta,smoothPitch,pixelRatio} from "./engine/input.ts";
 
 const canvas = document.getElementById('art');
@@ -109,7 +110,7 @@ document.querySelector('#langToggle').onclick=()=>{language=language==='pt'?'en'
 const baseRefresh=refreshLanguage;
 refreshLanguage=function(){baseRefresh();document.querySelector('#actsMode').textContent=tr('Acts','Atos');document.querySelector('#constructionMode').textContent=tr('Constructions','Construções');document.querySelector('#libTitle').textContent=tr('CONSTRUCTIONS','CONSTRUÇÕES');document.querySelector('#replay').textContent=tr('Rebuild','Reconstruir');document.querySelector('#colorToggle').textContent=tr('Color','Cor');document.querySelector('#colorLabel').textContent=tr('Hue','Matiz');document.querySelector('#strengthLabel').textContent=tr('Intensity','Intensidade');document.querySelector('#resetColor').textContent=tr('Original','Original');updateConstruction()};
 function updateConstruction(){const id=preset==='none'?lastShape:preset;document.querySelector('#shapeName').textContent=names[id][language==='pt'?1:0];document.querySelector('#shapeCount').textContent=String(shapeIds.indexOf(id)+1).padStart(2,'0')+' / '+String(shapeIds.length).padStart(2,'0');document.querySelector('#constructionLabel').textContent=tr('CONSTRUCTION','CONSTRUÇÃO')}
-function selectShape(id){lastShape=id;choosePreset(id);updateConstruction()}
+function selectShape(id){lastShape=id;choosePreset(id);updateConstruction();if(id==='car')ensureHypercar()}
 function changeMode(m){mode=m;document.querySelector('#construction').hidden=m!=='construction';copy.hidden=m==='construction';document.querySelector('.foot').hidden=m==='construction';document.querySelector('#actsMode').setAttribute('aria-pressed',String(m==='acts'));document.querySelector('#constructionMode').setAttribute('aria-pressed',String(m==='construction'));library.hidden=true;if(m==='construction')selectShape(lastShape);else choosePreset('none')}
 document.querySelector('#actsMode').onclick=()=>changeMode('acts');document.querySelector('#constructionMode').onclick=()=>changeMode('construction');
 function stepShape(n){selectShape(shapeIds[(shapeIds.indexOf(lastShape)+n+shapeIds.length)%shapeIds.length])}
@@ -245,11 +246,12 @@ function sceneShape(s,a,b,r,u,m,t){
   return [X,Y,Z];
 }
 
-function presetPoint(id,p,t){return geometryPoint(id,p,t,()=>sceneShape(scene,p.a,p.b,p.r,p.u,p.m,t))}
+function presetPoint(id,p,t){if(id==='car'&&p.car)return p.car.position;return geometryPoint(id,p,t,()=>sceneShape(scene,p.a,p.b,p.r,p.u,p.m,t))}
 let replaying=false,gpuShape=null,gpuReplay=false,gpuStart=1;
+async function ensureHypercar(){if(hypercarReady||hypercarLoading)return;hypercarLoading=true;try{const {loadHypercar}=await import('./engine/hypercar.js');const points=await loadHypercar(COUNT);if(preset==='car'){captureAssembly();}for(let i=0;i<COUNT;i++){pts[i].car=points[i];if(preset==='car'){pts[i].stage=points[i].stage;pts[i].target=null}}hypercarReady=true;if(preset==='car'){build=reduced?1:0;gpuShape=null;}const preview=document.querySelector('[data-preset="car"] canvas');if(preview){const pc=preview.getContext('2d');pc.clearRect(0,0,152,96);pc.fillStyle='#eae5db';for(let j=0;j<900;j++){const q=points[j].position;pc.globalAlpha=.35+pts[j].v*.6;pc.fillRect(76+(q[0]+q[2]*.28)*43,48+(q[1]+q[2]*.12)*43,1.4,1.4)}}}catch(e){console.warn('Hypercar model unavailable; procedural fallback retained',e)}finally{hypercarLoading=false}}
 function sampleMotion(p,progress,replay){const dest=p.target||presetPoint(gpuShape,p,0),src=p.origin||dest;const phase=replay?Math.max(0,(progress-.2)/.8):progress;const q=Math.max(0,Math.min(1,(phase-(p.stage||0)*.18)/.82));const e=q*q*(3-2*q),a=Math.sin(Math.PI*e)*.3+(replay?Math.sin(Math.PI*Math.min(1,progress/.2)/2)*(1-e)*1.15:0);return [src[0]+(dest[0]-src[0])*e+p.arcX*a,src[1]+(dest[1]-src[1])*e+p.arcY*a,src[2]+(dest[2]-src[2])*e+p.arcZ*a]}
-function prepareGpu(){if(!gpu?.active||preset==='none')return;for(let i=0;i<COUNT;i++){const p=pts[i],d=p.target||(p.target=presetPoint(preset,p,0)),o=p.origin||d;gpu.data.set([d[0],d[1],d[2],p.v,p.u>.9?1:0],i*5);gpu.motionData.set([o[0],o[1],o[2],p.arcX,p.arcY,p.arcZ,p.stage],i*7)}gpu.upload(COUNT);gpuShape=preset;gpuReplay=replaying;gpuStart=build;}
-function captureAssembly(scatter=false){for(const p of pts){const q=gpu?.active&&gpuShape?sampleMotion(p,gpuStart,gpuReplay):p.current||presetPoint(previousPreset,p,last*.001);p.origin=q.slice();p.target=null;p.arcX=Math.cos(p.a);p.arcY=Math.sin(p.a);p.arcZ=Math.sin(p.b);p.stage=preset==='can'?(1-p.u):preset==='pyramid' ? p.u : preset==='car'?(p.v<.32?.3:p.v>.6?.05:.65):p.m}replaying=scatter;gpuShape=null;}
+function prepareGpu(){if(!gpu?.active||preset==='none')return;for(let i=0;i<COUNT;i++){const p=pts[i],d=p.target||(p.target=presetPoint(preset,p,0)),o=p.origin||d;gpu.data.set([d[0],d[1],d[2],p.v,preset==='car'&&p.car?p.car.light:p.u>.9?1:0],i*5);gpu.motionData.set([o[0],o[1],o[2],p.arcX,p.arcY,p.arcZ,p.stage],i*7)}gpu.upload(COUNT);gpuShape=preset;gpuReplay=replaying;gpuStart=build;}
+function captureAssembly(scatter=false){for(const p of pts){const q=gpu?.active&&gpuShape?sampleMotion(p,gpuStart,gpuReplay):p.current||presetPoint(previousPreset,p,last*.001);p.origin=q.slice();p.target=null;p.arcX=Math.cos(p.a);p.arcY=Math.sin(p.a);p.arcZ=Math.sin(p.b);p.stage=preset==='car'&&p.car?p.car.stage:preset==='can'?(1-p.u):preset==='pyramid' ? p.u : preset==='car'?(p.v<.32?.3:p.v>.6?.05:.65):p.m}replaying=scatter;gpuShape=null;}
 function useGpuSafe(){return !!gpu?.active}
 function render(now){
   const raw=now-last||16;const dt=Math.min(65,raw);last=now;frameAvg+=(Math.min(raw,100)-frameAvg)*.035;if(!reduced&&++renderCount%30===0){if(frameAvg>26)quality=Math.max(.25,quality-.12);else if(frameAvg<18)quality=Math.min(1,quality+.025)}
