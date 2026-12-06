@@ -1,6 +1,6 @@
 # NOCTURNE / Living Matter
 
-An interactive generative art installation exploring light, matter and perception. Version 0.4, December 2026.
+An interactive generative art installation exploring light, matter and perception. Version 0.5, December 2026.
 
 ## Experience
 
@@ -49,3 +49,7 @@ Static hosting on Vercel; no build or environment variables required.
 Separate Acts and Constructions workspaces. Centered sculpture, lateral selector with swipe support, thumbnail library, reconstruction progress and hue wheel with saturation control. Preferences are stored locally. Staggered curved assembly uses cached target geometry and captures current positions when interrupted. Can assembly runs bottom to top; car assembly is sequenced by component groups.
 
 Source layout: `index.html` (structure), `styles.css` (responsive layout), `app.js` (interaction, audio, rendering and localization), `geometry.js` (portable procedural geometry). Serve over HTTP because native ES modules are used. Canvas 2D remains the renderer; no WebGL or framework migration has been completed. Browser/device QA and measured performance remain pending.
+
+## v0.5 / GPU Engine
+
+WebGL2 point renderer with perspective projection, luminous circular shaders and batched vertex uploads. CPU still computes procedural particle positions; GPU projects and draws them in one draw call. Canvas 2D fallback on unsupported devices or context loss. Construction drag rotates around two axes, with inertial continuation. Nominal assembly duration ~740 ms; scene transitions ~313 ms. Adaptive particle count and capped GPU pixel ratio remain enabled. Actual FPS, shader compatibility and mobile visual QA are not yet verified.
