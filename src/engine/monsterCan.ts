@@ -1,10 +1,13 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {Box3,Vector3,Mesh,MeshStandardMaterial,Vector2} from 'three';
 import type {Point3} from './geometry';
 export interface CanFragment {position:Point3;stage:number;logo:boolean}
 const URL='https://raw.githubusercontent.com/AbhishekBalija/Monster-Energy/main/public/models/Monster_energy_can.glb';
 export async function loadCan(count:number):Promise<CanFragment[]>{
- const model=await new GLTFLoader().loadAsync(URL),root=model.scene;root.updateMatrixWorld(true);
+ const draco=new DRACOLoader().setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/').setWorkerLimit(2);
+ const model=await new GLTFLoader().setDRACOLoader(draco).loadAsync(URL).finally(()=>draco.dispose());
+ const root=model.scene;root.updateMatrixWorld(true);
  const box=new Box3().setFromObject(root),center=box.getCenter(new Vector3()),size=box.getSize(new Vector3()),scale=2.2/size.y;
  if(!Number.isFinite(scale)||scale<=0)throw Error('Invalid can bounds');
  const triangles:{a:Vector3;b:Vector3;c:Vector3;uv:Vector2[];sample:((u:number,v:number)=>boolean)|null}[]=[],cdf:number[]=[];let total=0;
