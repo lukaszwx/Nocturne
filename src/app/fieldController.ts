@@ -1,4 +1,4 @@
-import type {Shape} from '../engine/contracts';
+import type {Shape,Force} from '../engine/contracts';
 import type {Fragment} from '../engine/morph';
 import type {Point3} from '../engine/geometry';
 type Preset = Shape|'none';
@@ -52,6 +52,7 @@ const audioToggle = element('audioToggle');
 let w=0,h=0,dpr=1,last=0;
 let scene=0,prevScene=0,blend=1,transitionTimer=0;
 let px=.68,py=.45,x=px,y=py,dragX=0,dragY=0;
+let impulse=0;const forceIds:Force[]=['touch','attract','repel','burst','orbit','flow','gravity','compress'];
 let touchingMatter=false,hold=false,energy=0,burst=0,scale=1,pulseAlpha=0,idle=0;
 let wheelAccum=0,turbulence=0,regen=0;
 
@@ -158,7 +159,7 @@ bindGestures(canvas,{
  start(){hold=true;idle=0;yawVelocity=0;pitchVelocity=0;touchingMatter=!!gpu?.livingActive&&Math.hypot(px*w-w*camX,py*h-h*camY)<Math.min(w*.35,h*camSize)*camScale*1.25},
  drag(dx,dy){dragX=dx/Math.max(1,w);dragY=dy/Math.max(1,h);if(mode==='construction'&&!touchingMatter){const delta=dragDelta(dx,dy,w,h);yaw+=delta.yaw;pitch=smoothPitch(pitch+delta.pitch);yawVelocity=delta.yaw;pitchVelocity=delta.pitch}turbulence=Math.min(1,turbulence+Math.hypot(dragX,dragY)*8);if(Math.hypot(dragX,dragY)>.0014)idle=0},
  zoom(delta){scale=Math.max(.72,Math.min(1.65,scale*(1+delta/400)))},
- end(){touchingMatter=false;if(mode==='construction'){hold=false;energy=0}else releaseBurst()},
+ end(){if(touchingMatter&&useExperience.getState().force==='burst')impulse=useExperience.getState().intensity;touchingMatter=false;if(mode==='construction'){hold=false;energy=0}else releaseBurst()},
  cancel(){touchingMatter=false;hold=false;yawVelocity=0;pitchVelocity=0},
  wheel(delta,modified){if(modified||preset!=='none'){scale=Math.max(.72,Math.min(1.65,scale-Math.sign(delta)*.06));return}wheelAccum+=delta;if(Math.abs(wheelAccum)>140){go(scene+Math.sign(wheelAccum));wheelAccum=0}},
  key(key,down){if(!down){if(key===' ')releaseBurst();return}if(key==='ArrowLeft')px-=.04;if(key==='ArrowRight')px+=.04;if(key==='ArrowUp')py-=.04;if(key==='ArrowDown')py+=.04;if(key===' ')hold=true;if(['1','2','3','4','5'].includes(key))go(+key-1);px=Math.max(0,Math.min(1,px));py=Math.max(0,Math.min(1,py))}
@@ -176,6 +177,7 @@ function prepareGpu(){if(!gpu?.active||preset==='none')return;for(let i=0;i<COUN
 function captureAssembly(scatter=false){for(const p of pts){const q=gpu?.active&&gpuShape?sampleMotion(p,gpuStart,gpuReplay):p.current||presetPoint(previousPreset,p,last*.001);p.origin=[...q];p.target=null;p.arcX=Math.cos(p.a);p.arcY=Math.sin(p.a);p.arcZ=Math.sin(p.b);p.stage=stageFor(p,preset)}replaying=scatter;gpuShape=null;}
 function useGpuSafe(){return !!gpu?.active}
 function render(now:number){
+ const state=useExperience.getState();
   const raw=now-last||16;const dt=Math.min(65,raw);last=now;frameAvg+=(Math.min(raw,100)-frameAvg)*.035;if(!reduced&&++renderCount%30===0){if(frameAvg>26)quality=Math.max(.25,quality-.12);else if(frameAvg<18)quality=Math.min(1,quality+.025)}
   const t=reduced?0:now*.001;build=Math.min(1,build+dt*.00135);if(mode==='construction')assemblyFill.style.transform='scaleX('+build+')';
   const follow=1-Math.exp(-dt*.035);
@@ -285,7 +287,8 @@ function render(now:number){
     }
   }
 
-  if(gpu?.active)gpu.draw(Math.floor(COUNT*quality),{w,h,cx:baseCx,cy:baseCy,lx,ly,size,yaw:rot,pitch:pitch+(mode==='construction'?0:(y-.5)*.4),dpr:pixelRatio(w,dpr),energy,construction:mode==='construction'?1:0,primary:particleColor,accent:accentColor,gpuMotion:resident?1:0,progress:build,replay:replaying?1:0,time:t,burst,act:scene,prevAct:prevScene,blend:blendEase,regen,pointScale:w<760?.86:1,px:x,py:y,dx:dragX,dy:dragY,dt:dt*.001,touch:hold&&touchingMatter});
+  if(gpu?.active)gpu.draw(Math.floor(COUNT*quality),{w,h,cx:baseCx,cy:baseCy,lx,ly,size,yaw:rot,pitch:pitch+(mode==='construction'?0:(y-.5)*.4),dpr:pixelRatio(w,dpr),energy,construction:mode==='construction'?1:0,primary:particleColor,accent:accentColor,gpuMotion:resident?1:0,progress:build,replay:replaying?1:0,time:t,burst,act:scene,prevAct:prevScene,blend:blendEase,regen,pointScale:w<760?.86:1,px:x,py:y,dx:dragX,dy:dragY,dt:dt*.001,touch:hold&&touchingMatter,force:forceIds.indexOf(state.force),intensity:state.intensity,memory:state.behavior==='free'?0:state.behavior==='unstable'?.25:1,impulse});
+ impulse=0;
   if(!useGpu){ctx.globalAlpha=1;ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.64;ctx.imageSmoothingEnabled=true;ctx.drawImage(layer,0,0,w,h);ctx.restore();}
   if(!reduced&&!useGpu){
     ctx.strokeStyle=`rgba(255,100,72,${.18+energy*.22})`;
@@ -312,6 +315,8 @@ function render(now:number){
   requestAnimationFrame(render);
 }
 changeMode('construction');
+window.addEventListener('kata:burst',()=>{if(gpu?.livingActive)impulse=useExperience.getState().intensity});
+window.dispatchEvent(new CustomEvent('kata:capability',{detail:!!gpu?.livingActive}));
 requestAnimationFrame(render);
 // Warm the actual model after the first frame, without changing the visible shape.
 window.setTimeout(()=>void ensureHypercar(),500);
