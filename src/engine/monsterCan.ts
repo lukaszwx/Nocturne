@@ -24,7 +24,7 @@ export async function loadCan(count:number):Promise<CanFragment[]>{
    const ids=[0,1,2].map(k=>idx?idx.getX(j+k):j+k);
    const [a,b,c]=ids.map(i=>new Vector3().fromBufferAttribute(pos,i).applyMatrix4(node.matrixWorld));
    const area=b.clone().sub(a).cross(c.clone().sub(a)).length()*.5;if(area<1e-10)continue;
-   const group=g.groups.find(k=>j>=k.start&&j<k.start+k.count);
+   const group=g.groups.find((k:{start:number;count:number;materialIndex?:number})=>j>=k.start&&j<k.start+k.count);
    triangles.push({a,b,c,uv:ids.map(i=>uv?new Vector2(uv.getX(i),uv.getY(i)):new Vector2()),sample:masks[group?.materialIndex??0]??null});total+=area;cdf.push(total);
   }
  });
