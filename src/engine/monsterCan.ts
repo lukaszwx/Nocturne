@@ -5,6 +5,9 @@ import type {Point3} from './geometry';
 export interface CanFragment {position:Point3;stage:number;logo:boolean}
 const URL='https://raw.githubusercontent.com/AbhishekBalija/Monster-Energy/main/public/models/Monster_energy_can.glb';
 export async function loadCan(count:number):Promise<CanFragment[]>{
+ const key='https://kata.local/venom-points-v3/'+count;
+ let cache:Cache|undefined;
+ try{cache=await caches.open('kata-signature-v3');const hit=await cache.match(key);if(hit){const a=new Float32Array(await hit.arrayBuffer());if(a.length===count*5)return Array.from({length:count},(_,i)=>({position:[a[i*5],a[i*5+1],a[i*5+2]],stage:a[i*5+3],logo:a[i*5+4]===1}));}}catch{}
  const draco=new DRACOLoader().setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/').setWorkerLimit(2);
  const model=await new GLTFLoader().setDRACOLoader(draco).loadAsync(URL).finally(()=>draco.dispose());
  const root=model.scene;root.updateMatrixWorld(true);
@@ -46,15 +49,20 @@ export async function loadCan(count:number):Promise<CanFragment[]>{
  const angle=marked.length>count*.005?Math.atan2(marked.reduce((a,p)=>a+p.position[0],0),marked.reduce((a,p)=>a+p.position[2],0)):0;
  const ca=Math.cos(angle),sa=Math.sin(angle);
  for(const p of result){const [x,y,z]=p.position;p.position=[x*ca-z*sa,y,x*sa+z*ca];p.logo=false;}
- const radius=Math.max(...result.map(p=>Math.hypot(p.position[0],p.position[2])));
- const clawCount=Math.floor(count*.19);
- for(let i=0;i<clawCount;i++){
-  const finger=i%3,t=rand(),j=(rand()-.5)*.065;
-  const u=(finger-1)*.23+.09*(1-t)+.035*Math.sin(t*13)+j*(1-t*.55);
-  const y=-.52+t*(finger===1?1.12:.94)+.035*Math.sin(t*19);
-  const a=u/Math.max(.15,radius),rr=radius+.025;
-  result[i* Math.floor(count/clawCount)]={position:[Math.sin(a)*rr,y,Math.cos(a)*rr],stage:.95,logo:true};
+ const radius=result.reduce((max,p)=>Math.abs(p.position[1])<.65?Math.max(max,Math.hypot(p.position[0],p.position[2])):max,0);
+ // Original hand-cut vector silhouette, wrapped around the actual can.
+ const polygons=[
+ [[-.39,-.47],[-.22,-.56],[-.26,-.32],[-.19,-.39],[-.28,.08],[-.34,.48],[-.37,.17],[-.43,.24],[-.35,-.14],[-.43,-.06]],
+ [[-.13,-.55],[.04,-.64],[-.01,-.34],[.06,-.42],[-.04,.14],[-.12,.57],[-.14,.20],[-.21,.29],[-.12,-.16],[-.20,-.08]],
+ [[.14,-.47],[.32,-.55],[.27,-.30],[.34,-.38],[.24,.09],[.16,.46],[.14,.13],[.07,.23],[.17,-.16],[.09,-.07]]
+ ];
+ function inside(x:number,y:number,poly:number[][]){let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit}
+ const clawCount=Math.floor(count*.18);
+ for(let i=0;i<clawCount;i++){let u=0,y=0;do{u=rand()*.82-.45;y=rand()*1.24-.65;}while(!polygons.some(poly=>inside(u,y,poly)));
+ const a=u*.9/Math.max(.15,radius),rr=radius+.018;
+ result[Math.floor(i*count/clawCount)]={position:[Math.sin(a)*rr,y,Math.cos(a)*rr],stage:.95,logo:true};
  }
  root.traverse(node=>{if(node instanceof Mesh){node.geometry.dispose();for(const m of Array.isArray(node.material)?node.material:[node.material])m.dispose()}});
+ try{if(cache){const packed=new Float32Array(count*5);result.forEach((p,i)=>packed.set([...p.position,p.stage,p.logo?1:0],i*5));await cache.put(key,new Response(packed.buffer));}}catch{}
  return result;
 }
