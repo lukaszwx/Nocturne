@@ -1,0 +1,20 @@
+export function createGpu(anchor,count){
+ const c=document.createElement('canvas');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';anchor.after(c);
+ const gl=c.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});if(!gl){c.remove();return null}
+ const vs=`#version 300 es
+ precision highp float;
+ layout(location=0) in vec3 pos;layout(location=1) in vec2 style;
+ uniform vec2 viewport,center,light;uniform float size,yaw,pitch,dpr,energy,construction;
+ out float brightness;out float tint;
+ void main(){float co=cos(yaw),si=sin(yaw);vec3 p=vec3(pos.x*co-pos.z*si,pos.y,pos.x*si+pos.z*co);float cp=cos(pitch),sp=sin(pitch);p.yz=mat2(cp,sp,-sp,cp)*p.yz;float d=4.5/max(1.3,4.5-p.z);vec2 screen=center+p.xy*size*d;vec2 uv=screen/viewport;gl_Position=vec4(uv.x*2.-1.,1.-uv.y*2.,clamp(-p.z*.16,-.9,.9),1.);float spot=exp(-dot((screen-light)/size,(screen-light)/size)/(0.55+energy*.7));brightness=clamp((.16+spot*.8+construction*.24)*(.55+.45*clamp((p.z+1.5)/3.,0.,1.))*(.7+style.x*.65),.025,1.);tint=style.y;gl_PointSize=clamp((1.5+style.x*2.2)*d*dpr,1.,12.);}`;
+ const fs=`#version 300 es
+ precision mediump float;in float brightness;in float tint;uniform vec3 primary,accent;out vec4 outColor;
+ void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;float core=exp(-r*r*7.);float halo=exp(-r*r*2.8)*.22;vec3 col=mix(primary,accent,tint);outColor=vec4(col,brightness*(core+halo)*(1.-smoothstep(.75,1.,r)));}`;
+ function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
+ try{const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
+ const vao=gl.createVertexArray();gl.bindVertexArray(vao);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,count*20,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,20,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,20,12);const loc={};for(const n of ['viewport','center','light','size','yaw','pitch','dpr','energy','construction','primary','accent'])loc[n]=gl.getUniformLocation(program,n);
+ const data=new Float32Array(count*5);const colorCanvas=document.createElement('canvas');colorCanvas.width=colorCanvas.height=1;const cc=colorCanvas.getContext('2d',{willReadFrequently:true});const cache=new Map();function rgb(v){if(!cache.has(v)){if(cache.size>64)cache.clear();cc.clearRect(0,0,1,1);cc.fillStyle=v;cc.fillRect(0,0,1,1);cache.set(v,Array.from(cc.getImageData(0,0,1,1).data.slice(0,3),x=>x/255))}return cache.get(v)}
+ let lost=false;c.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;c.hidden=true});c.addEventListener('webglcontextrestored',()=>{c.hidden=true});
+ return {data,get active(){return !lost},resize(w,h,d){c.width=Math.round(w*d);c.height=Math.round(h*d);gl.viewport(0,0,c.width,c.height)},draw(n,o){if(lost)return;gl.clearColor(.024,.024,.027,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.useProgram(program);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,n*5);gl.uniform2f(loc.viewport,o.w,o.h);gl.uniform2f(loc.center,o.cx,o.cy);gl.uniform2f(loc.light,o.lx,o.ly);for(const k of ['size','yaw','pitch','dpr','energy','construction'])gl.uniform1f(loc[k],o[k]);gl.uniform3fv(loc.primary,rgb(o.primary));gl.uniform3fv(loc.accent,rgb(o.accent));gl.drawArrays(gl.POINTS,0,n)}};
+ }catch(e){c.remove();return null}
+}
