@@ -1,5 +1,6 @@
 import {geometryPoint} from "./geometry.js";
 import {createGpu} from "./gpu.js";
+import {dragDelta,smoothPitch,pixelRatio} from "./engine/input.ts";
 
 const canvas = document.getElementById('art');
 const ctx = canvas.getContext('2d',{alpha:false,desynchronized:true});
@@ -47,7 +48,7 @@ for(let i=0;i<COUNT;i++){
 }
 function resize(){
   w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio||1,1.75);
-  canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);layer.width=Math.max(1,Math.round(w*.35));layer.height=Math.max(1,Math.round(h*.35));if(gpu)gpu.resize(w,h,Math.min(dpr,innerWidth<760?1.15:1.5));
+  canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);layer.width=Math.max(1,Math.round(w*.35));layer.height=Math.max(1,Math.round(h*.35));if(gpu)gpu.resize(w,h,pixelRatio(w,dpr));
 }
 addEventListener('resize',resize,{passive:true});resize();
 
@@ -142,7 +143,7 @@ canvas.addEventListener('pointermove',e=>{
     dragX = (e.clientX - prev.x)/Math.max(1,w);
     dragY = (e.clientY - prev.y)/Math.max(1,h);
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(mode==="construction"&&pointers.size===1){yaw+=dragX*5;pitch=Math.max(-1.15,Math.min(1.15,pitch+dragY*4));yawVelocity=dragX*5;pitchVelocity=dragY*4;} turbulence = Math.min(1, turbulence + Math.hypot(dragX,dragY)*8);
+    if(mode==="construction"&&pointers.size===1){const delta=dragDelta(e.clientX-prev.x,e.clientY-prev.y,w,h);yaw+=delta.yaw;pitch=smoothPitch(pitch+delta.pitch);yawVelocity=delta.yaw;pitchVelocity=delta.pitch;} turbulence = Math.min(1, turbulence + Math.hypot(dragX,dragY)*8);
     if(Math.hypot(dragX,dragY)>.0014) idle=0;
   }
   updatePointerFromEvent(e);
@@ -359,7 +360,7 @@ function render(now){
     }
   }
 
-  if(useGpu)gpu.draw(resident?Math.floor(COUNT*quality):gpuCount,{w,h,cx:baseCx,cy:baseCy,lx,ly,size,yaw:rot,pitch:pitch+(mode==='construction'?0:(y-.5)*.4),dpr:Math.min(dpr,innerWidth<760?1.15:1.5),energy,construction:mode==='construction'?1:0,primary:particleColor,accent:accentColor,gpuMotion:resident?1:0,progress:build,replay:replaying?1:0,time:t,burst});
+  if(useGpu)gpu.draw(resident?Math.floor(COUNT*quality):gpuCount,{w,h,cx:baseCx,cy:baseCy,lx,ly,size,yaw:rot,pitch:pitch+(mode==='construction'?0:(y-.5)*.4),dpr:pixelRatio(w,dpr),energy,construction:mode==='construction'?1:0,primary:particleColor,accent:accentColor,gpuMotion:resident?1:0,progress:build,replay:replaying?1:0,time:t,burst});
   if(!useGpu){ctx.globalAlpha=1;ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.64;ctx.imageSmoothingEnabled=true;ctx.drawImage(layer,0,0,w,h);ctx.restore();}
   if(!reduced&&!useGpu){
     ctx.strokeStyle=`rgba(255,100,72,${.18+energy*.22})`;
