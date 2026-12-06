@@ -6,7 +6,7 @@ export function Field(){return (<main>
   
   <div className="cross" id="cross"></div>
   <header className="top">
-    <div className="brand"><img className="kata-mark" src="/branding/fragment.svg" alt=""><span>KATA</span></div>
+    <div className="brand"><img className="kata-mark" src="/branding/fragment.svg" alt="" /><span>KATA</span></div>
     <div className="utility">
       <button className="toggle" id="langToggle" aria-label="Change language">PT / EN</button><button className="toggle" id="colorToggle" aria-expanded="false" aria-controls="colors">Color</button><button className="toggle" id="audioToggle" aria-pressed="false">Audio Off</button>
       
@@ -16,7 +16,7 @@ export function Field(){return (<main>
   <aside id="library" className="library" hidden={true} aria-label="Preset library"><div className="libhead"><span id="libTitle">MATTER ARCHIVE / 01</span><button id="closeLibrary" aria-label="Close">×</button></div><div id="presetList"></div><button id="rebuild" className="rebuild">↻ Rebuild sculpture</button></aside>
   <nav hidden={true} className="modes" aria-label="Mode"><button id="actsMode" aria-pressed="true">Acts</button><button id="constructionMode" aria-pressed="false">Constructions</button></nav>
   <section id="construction" hidden={true}><div id="constructionLabel"></div><div className="selector"><button id="prevShape" aria-label="Previous">‹</button><h2 id="shapeName"></h2><button id="nextShape" aria-label="Next">›</button></div><div id="shapeCount"></div><div className="assembly"><i id="assemblyFill"></i></div><div className="actions"><button id="replay">Rebuild</button><button id="presetToggle" aria-expanded="false" aria-controls="library">Library</button></div></section>
-  <aside id="colors" hidden={true}><button id="closeColors" aria-label="Close">×</button><label id="colorLabel" for="hue">Color</label><div id="wheel" role="presentation"><i id="wheelDot"></i></div><input id="hue" type="range" min="0" max="359" value="8" aria-label="Hue"><label id="strengthLabel" for="strength">Intensity</label><input id="strength" type="range" min="0" max="100" value="85"><button id="resetColor">Original</button></aside>
+  <aside id="colors" hidden={true}><button id="closeColors" aria-label="Close">×</button><label id="colorLabel" for="hue">Color</label><div id="wheel" role="presentation"><i id="wheelDot"></i></div><input id="hue" type="range" min="0" max="359" defaultValue="8" aria-label="Hue" /><label id="strengthLabel" for="strength">Intensity</label><input id="strength" type="range" min="0" max="100" defaultValue="85" /><button id="resetColor">Original</button></aside>
   <section className="copy" id="copy">
     <div className="kicker" id="kicker">01 / The unseen</div>
     <h1 id="heading">Absence.</h1>
