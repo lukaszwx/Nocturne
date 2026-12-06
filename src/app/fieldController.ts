@@ -161,7 +161,7 @@ function releaseBurst(){if(hold||energy>.12){burst=Math.min(1,burst+.72+energy*.
 bindGestures(canvas,{
  move(nx,ny){px=nx;py=ny},
  start(){hold=true;idle=0;yawVelocity=0;pitchVelocity=0;touchingMatter=!!gpu?.livingActive&&Math.hypot(px*w-w*camX,py*h-h*camY)<Math.min(w*.35,h*camSize)*camScale*1.25},
- drag(dx,dy){dragX=dx/Math.max(1,w);dragY=dy/Math.max(1,h);if(mode==='construction'&&!touchingMatter){const delta=dragDelta(dx,dy,w,h);yaw+=delta.yaw;pitch=smoothPitch(pitch+delta.pitch);yawVelocity=delta.yaw;pitchVelocity=delta.pitch}turbulence=Math.min(1,turbulence+Math.hypot(dragX,dragY)*8);if(Math.hypot(dragX,dragY)>.0014)idle=0},
+ drag(dx,dy){dragX=dx/Math.max(1,w);dragY=dy/Math.max(1,h);if(mode==='construction'&&!touchingMatter){const delta=dragDelta(dx,dy,w,h);yaw+=delta.yaw;pitch=smoothPitch(pitch+delta.pitch);yawVelocity=yawVelocity*.35+delta.yaw*.65;pitchVelocity=pitchVelocity*.35+delta.pitch*.65}turbulence=Math.min(1,turbulence+Math.hypot(dragX,dragY)*8);if(Math.hypot(dragX,dragY)>.0014)idle=0},
  zoom(delta){scale=Math.max(.72,Math.min(1.65,scale*(1+delta/400)))},
  end(){if(touchingMatter&&useExperience.getState().force==='burst')impulse=useExperience.getState().intensity;touchingMatter=false;if(mode==='construction'){hold=false;energy=0}else releaseBurst()},
  cancel(){touchingMatter=false;hold=false;yawVelocity=0;pitchVelocity=0},
@@ -184,7 +184,7 @@ function useGpuSafe(){return !!gpu?.active}
 function render(now:number){
  const state=useExperience.getState();
   const raw=now-last||16;const dt=Math.min(65,raw);last=now;frameAvg+=(Math.min(raw,100)-frameAvg)*.035;if(!reduced&&++renderCount%30===0){if(frameAvg>26)quality=Math.max(.25,quality-.12);else if(frameAvg<18)quality=Math.min(1,quality+.025)}
-  const t=reduced?0:now*.001;build=Math.min(1,build+dt*.00135);if(mode==='construction')assemblyFill.style.transform='scaleX('+build+')';
+  const t=reduced?0:now*.001;build=Math.min(1,build+dt*.00112);if(mode==='construction')assemblyFill.style.transform='scaleX('+build+')';
   const follow=1-Math.exp(-dt*.035);
   x += (px-x)*follow; y += (py-y)*follow;
   const moving = Math.abs(px-x)+Math.abs(py-y)+Math.abs(dragX)+Math.abs(dragY);
@@ -196,7 +196,7 @@ function render(now:number){
   regen += idle>1.2 ? dt*.0008 : -regen*.06;
   regen=Math.max(0,Math.min(1,regen));
   pulseAlpha *= Math.exp(-dt*.008);
-  blend = Math.min(1, blend + dt*.0032); const blendEase = blend*blend*(3-2*blend);
+  blend = Math.min(1, blend + dt*.0026); const blendEase = blend*blend*blend*(blend*(blend*6-15)+10);
 
   if(!gpu?.active){ctx.globalAlpha=1;ctx.fillStyle='#060606';ctx.fillRect(0,0,w,h);bloom.clearRect(0,0,layer.width,layer.height);}
 
@@ -208,7 +208,7 @@ function render(now:number){
   glow.addColorStop(1,'rgba(0,0,0,0)');
   ctx.fillStyle=glow; ctx.fillRect(0,0,w,h);}
 
-  const cameraEase=reduced?1:1-Math.exp(-dt*.018);camX+=((mode==='construction'?.5:w<760?.58:.66)-camX)*cameraEase;camY+=((mode==='construction'?.36:w<760?.39:.47)-camY)*cameraEase;camSize+=((mode==='construction'?.26:.38)-camSize)*cameraEase;camScale+=(scale-camScale)*cameraEase;
+  const cameraEase=reduced?1:1-Math.exp(-dt*.018);camX+=((mode==='construction'?.5:w<760?.58:.66)-camX)*cameraEase;camY+=((mode==='construction'?.36:w<760?.39:.47)-camY)*cameraEase;camSize+=((mode==='construction'?.26:.38)-camSize)*cameraEase;camScale+=(scale-camScale)*(reduced?1:1-Math.exp(-dt*.024));
   const baseCx=w*camX,baseCy=h*camY;
   const sceneScale=mode==='construction'?1:[1.02,.94,1.14,1.05,1.18][scene];
   const size=Math.min(w*.35,h*camSize)*sceneScale*camScale;
@@ -225,7 +225,7 @@ function render(now:number){
     }
   }
 
-  if(!hold&&!reduced){yaw+=yawVelocity*dt/16;pitch=Math.max(-1.15,Math.min(1.15,pitch+pitchVelocity*dt/16));yawVelocity*=Math.exp(-dt*.012);pitchVelocity*=Math.exp(-dt*.012)}
+  if(!hold&&!reduced){const coast=Math.exp(-dt*.016);const travel=(1-coast)/(.016*16);yaw+=yawVelocity*travel;pitch=Math.max(-1.15,Math.min(1.15,pitch+pitchVelocity*travel));yawVelocity*=coast;pitchVelocity*=coast}
   const useGpu=!!gpu?.active;if(!useGpu)query('main').classList.remove('gpu-active');const resident=useGpu&&preset!=='none';if(resident&&gpuShape!==preset)prepareGpu();if(resident)gpuStart=build;let gpuCount=0;
   const stride=1/quality;const bx=layer.width/w,by=layer.height/h;
   for(let k=0;!useGpu&&k<COUNT*quality;k++){
@@ -237,7 +237,7 @@ function render(now:number){
     }
     if(preset!=='none'||build<1){
       const dest=preset==='none'?presetPoint(preset,p,t):(p.target||(p.target=presetPoint(preset,p,0)));
-      if(build<1){const src=p.origin||dest;const phase=replaying?Math.max(0,(build-.2)/.8):build;const q=Math.max(0,Math.min(1,(phase-(p.stage||0)*.18)/.82));const e=q*q*(3-2*q);const arc=Math.sin(Math.PI*e)*.30;const scatter=replaying?Math.sin(Math.PI*Math.min(1,build/.2)/2)*(1-e)*1.15:0;cur=[src[0]+(dest[0]-src[0])*e+p.arcX*(arc+scatter),src[1]+(dest[1]-src[1])*e+p.arcY*(arc+scatter),src[2]+(dest[2]-src[2])*e+p.arcZ*(arc+scatter)]}else cur=dest;
+      if(build<1){const src=p.origin||dest;const phase=replaying?Math.max(0,(build-.2)/.8):build;const q=Math.max(0,Math.min(1,(phase-(p.stage||0)*.18)/.82));const e=q*q*q*(q*(q*6-15)+10);const arc=Math.sin(Math.PI*e)*.22;const scatter=replaying?Math.sin(Math.PI*Math.min(1,build/.2)/2)*(1-e)*1.15:0;cur=[src[0]+(dest[0]-src[0])*e+p.arcX*(arc+scatter),src[1]+(dest[1]-src[1])*e+p.arcY*(arc+scatter),src[2]+(dest[2]-src[2])*e+p.arcZ*(arc+scatter)]}else cur=dest;
     }
     if(!cur)continue;p.current=cur;let [X,Y,Z]=cur;
 
