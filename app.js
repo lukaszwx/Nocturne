@@ -1,3 +1,4 @@
+import {bindGestures} from './src/interaction/gestures';
 import {sceneShape as proceduralScene} from './src/engine/scenes';
 import {interpolateMotion,stageFor} from './src/engine/morph';
 import {FieldAudio} from './src/audio/FieldAudio';
@@ -32,8 +33,8 @@ let w=0,h=0,dpr=1,last=0;
 let scene=0,prevScene=0,blend=1,transitionTimer=0;
 let px=.68,py=.45,x=px,y=py,dragX=0,dragY=0;
 let hold=false,energy=0,burst=0,scale=1,pulseAlpha=0,idle=0;
-let wheelAccum=0,turbulence=0,regen=0,pinchStart=0;
-let pointers = new Map();
+let wheelAccum=0,turbulence=0,regen=0;
+
 const COUNT = innerWidth < 760 ? 6000 : 16000;
 const pts=[];
 const gpu=createGpu(canvas,COUNT);
@@ -131,59 +132,17 @@ refreshLanguage();
 document.querySelectorAll('[data-scene]').forEach(btn=>btn.addEventListener('click',()=>go(+btn.dataset.scene)));
 nextBtn.addEventListener('click',()=>go(scene+1));
 
-function updatePointerFromEvent(e){
-  px = Math.max(0,Math.min(1,e.clientX/w));
-  py = Math.max(0,Math.min(1,e.clientY/h));
-}
-canvas.addEventListener('pointerdown',e=>{
-  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  updatePointerFromEvent(e); hold=true; idle=0;yawVelocity=0;pitchVelocity=0; canvas.setPointerCapture(e.pointerId);
-  if(pointers.size===2){
-    const arr=[...pointers.values()];
-    pinchStart=Math.hypot(arr[0].x-arr[1].x,arr[0].y-arr[1].y)||1;
-  }
+function releaseBurst(){if(hold||energy>.12){burst=Math.min(1,burst+.72+energy*.55);pulseAlpha=Math.min(1,pulseAlpha+.55)}hold=false}
+bindGestures(canvas,{
+ move(nx,ny){px=nx;py=ny},
+ start(){hold=true;idle=0;yawVelocity=0;pitchVelocity=0},
+ drag(dx,dy){dragX=dx/Math.max(1,w);dragY=dy/Math.max(1,h);if(mode==='construction'){const delta=dragDelta(dx,dy,w,h);yaw+=delta.yaw;pitch=smoothPitch(pitch+delta.pitch);yawVelocity=delta.yaw;pitchVelocity=delta.pitch}turbulence=Math.min(1,turbulence+Math.hypot(dragX,dragY)*8);if(Math.hypot(dragX,dragY)>.0014)idle=0},
+ zoom(delta){scale=Math.max(.72,Math.min(1.65,scale*(1+delta/400)))},
+ end(){if(mode==='construction'){hold=false;energy=0}else releaseBurst()},
+ cancel(){hold=false;yawVelocity=0;pitchVelocity=0},
+ wheel(delta,modified){if(modified||preset!=='none'){scale=Math.max(.72,Math.min(1.65,scale-Math.sign(delta)*.06));return}wheelAccum+=delta;if(Math.abs(wheelAccum)>140){go(scene+Math.sign(wheelAccum));wheelAccum=0}},
+ key(key,down){if(!down){if(key===' ')releaseBurst();return}if(key==='ArrowLeft')px-=.04;if(key==='ArrowRight')px+=.04;if(key==='ArrowUp')py-=.04;if(key==='ArrowDown')py+=.04;if(key===' ')hold=true;if(['1','2','3','4','5'].includes(key))go(+key-1);px=Math.max(0,Math.min(1,px));py=Math.max(0,Math.min(1,py))}
 });
-canvas.addEventListener('pointermove',e=>{
-  const prev = pointers.get(e.pointerId);
-  if(prev){
-    dragX = (e.clientX - prev.x)/Math.max(1,w);
-    dragY = (e.clientY - prev.y)/Math.max(1,h);
-    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(mode==="construction"&&pointers.size===1){const delta=dragDelta(e.clientX-prev.x,e.clientY-prev.y,w,h);yaw+=delta.yaw;pitch=smoothPitch(pitch+delta.pitch);yawVelocity=delta.yaw;pitchVelocity=delta.pitch;} turbulence = Math.min(1, turbulence + Math.hypot(dragX,dragY)*8);
-    if(Math.hypot(dragX,dragY)>.0014) idle=0;
-  }
-  updatePointerFromEvent(e);
-  if(pointers.size===2){
-    const arr=[...pointers.values()];
-    const dist=Math.hypot(arr[0].x-arr[1].x,arr[0].y-arr[1].y)||1;
-    if(pinchStart){
-      scale *= 1 + (dist-pinchStart)/400;
-      scale = Math.max(.72,Math.min(1.65,scale));
-    }
-    pinchStart=dist;
-  }
-});
-function releaseBurst(){ if(hold||energy>.12){ burst=Math.min(1,burst + .72 + energy*.55); pulseAlpha=Math.min(1,pulseAlpha+.55); } hold=false; }
-for(const ev of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(ev,e=>{pointers.delete(e.pointerId); if(pointers.size<2) pinchStart=0; if(pointers.size===0){if(mode==='construction'){hold=false;energy=0;}else releaseBurst();}});
-addEventListener('blur',()=>{pointers.clear(); hold=false; pinchStart=0;});
-addEventListener('wheel',e=>{
-  if(e.target.closest('.library,#colors'))return;
-  if(e.shiftKey||e.ctrlKey||preset!=='none'){scale = Math.max(.72, Math.min(1.65, scale - Math.sign(e.deltaY)*.06));return;}
-  wheelAccum += e.deltaY;
-  if(Math.abs(wheelAccum)>140){ go(scene+Math.sign(wheelAccum)); wheelAccum=0; }
-}, {passive:true});
-addEventListener('keydown',e=>{
-  if(e.target.closest('button,input')) return;
-  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','1','2','3','4','5'].includes(e.key)) e.preventDefault();
-  if(e.key==='ArrowLeft') px-=.04;
-  if(e.key==='ArrowRight') px+=.04;
-  if(e.key==='ArrowUp') py-=.04;
-  if(e.key==='ArrowDown') py+=.04;
-  if(e.key===' ') hold=true;
-  if(['1','2','3','4','5'].includes(e.key)) go(+e.key-1);
-  px=Math.max(0,Math.min(1,px)); py=Math.max(0,Math.min(1,py));
-}, {passive:false});
-addEventListener('keyup',e=>{ if(e.key===' ') releaseBurst(); });
 
 const fieldAudio=new FieldAudio();
 audioToggle.addEventListener('click',async()=>{try{const audioOn=await fieldAudio.toggle();useExperience.getState().updatePreferences({audio:audioOn});audioToggle.classList.toggle('active',audioOn);audioToggle.setAttribute('aria-pressed',String(audioOn));audioToggle.textContent=audioOn?tr('Audio On','Som ligado'):tr('Audio Off','Som desligado');}catch(e){console.warn('Audio unavailable',e)}});
