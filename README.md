@@ -1,10 +1,18 @@
 # NOCTURNE / Living Matter
 
-An interactive generative art installation exploring light, matter and perception. Version 0.2, December 2026.
+An interactive generative art installation exploring light, matter and perception. Version 0.3, December 2026.
 
 ## Experience
 
 Five acts: Absence (reveal a hidden sculpture), Discovery (open fractures), Gravity (attract matter), Resonance (generate waves), and Rebirth (reorganize the field).
+
+## v0.3 / Matter Archive
+
+Seven procedural presets: sphere, cube, torus, pyramid, helix, energy can and sports car. Original acts remain available. Presets interpolate particle positions with staggered assembly; Rebuild scatters and reconstructs the selected sculpture. Object shapes are stylized procedural geometry, not imported photorealistic meshes.
+
+Portuguese and English are selectable in the interface, with a locally saved preference and initial browser-language detection.
+
+The particle budget is reduced to 7,200 on narrow screens and 12,500 elsewhere; redundant canvas clearing is removed and numerical readouts are throttled. These changes are intended to improve responsiveness; measured benchmarks and real-device visual validation remain pending.
 
 ## Controls
 
@@ -16,7 +24,7 @@ Open `index.html` or serve the repository with `python -m http.server 8000` and 
 
 ## Architecture
 
-Static HTML, CSS and vanilla JavaScript. Canvas 2D renders seeded procedural particles with perspective projection and interpolated scene transitions. Pointer Events handle mouse/touch input. Web Audio API synthesizes optional sound. The particle budget is 9,000 on narrow screens and 15,000 otherwise; device pixel ratio is capped at 1.75. No external dependencies or backend.
+Static HTML, CSS and vanilla JavaScript. Canvas 2D renders seeded procedural particles with perspective projection and interpolated scene transitions. Pointer Events handle mouse/touch input. Web Audio API synthesizes optional sound. The particle budget is 7,200 on narrow screens and 12,500 otherwise; device pixel ratio is capped at 1.75. No external dependencies or backend.
 
 ## Art direction
 
@@ -29,6 +37,7 @@ JavaScript syntax validated. Full browser/device performance, accessibility and 
 ## Changelog
 
 - v0.1: three acts, interactive light, procedural particles.
+- v0.3: procedural preset library, staged assembly, Portuguese localization and rendering optimizations.
 - v0.2: five acts, charge/release, gesture scaling, optional procedural audio, kinetic type and energy/scale readouts.
 
 ## Deployment
