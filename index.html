@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#060606">
 <meta name="description" content="NOCTURNE v0.2, an interactive generative study in light, gravity and resonance.">
-<title>NOCTURNE / Living Matter</title>
+<title>NOCTURNE / Living Matter / 003</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#060606;color:#ece6dd;font-family:Inter,Arial,Helvetica,sans-serif}
@@ -55,6 +55,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
   .copy p{margin-top:18px;max-width:250px}.foot{left:24px;right:24px;bottom:24px;flex-wrap:wrap}.status{right:24px;bottom:98px;gap:12px}.right{gap:14px}.hint{display:none}.chapter{min-width:60px}.chapter span{font-size:10px}.toggle{font-size:10px;min-width:65px}
 }
 @media (prefers-reduced-motion:reduce){.copy h1,.copy p,.copy .kicker,.chapter,.toggle,.next{transition:none}}
+
+.library{position:absolute;z-index:12;right:42px;top:96px;width:min(310px,calc(100vw - 48px));padding:18px 22px;background:#0d0d0c;border:1px solid #ffffff25;box-shadow:0 15px 60px #0009}
+.library[hidden]{display:none}.libhead{display:flex;justify-content:space-between;align-items:center;font:10px monospace;letter-spacing:.14em;color:#ff6a52;margin-bottom:16px}.libhead button{font-size:26px;padding:0 4px}
+#presetList{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.preset{display:flex;align-items:center;gap:8px;text-align:left;border-top:1px solid #ffffff20;padding:14px 0;font-size:12px;min-height:45px;color:#bcb6ad}.preset[aria-pressed=true]{color:#ff6a52}.preset i{font:11px monospace;color:#777}.rebuild{margin-top:18px;border-top:1px solid #ff5940;width:100%;padding:12px 0;text-align:left;color:#ff6a52;font-size:12px}.rebuild:disabled{opacity:.35;cursor:default}
+@media(max-width:760px){.top{flex-wrap:wrap;gap:8px}.utility{gap:10px}.utility .meta{display:none}.toggle{min-width:auto;padding:7px 0}.library{right:24px;top:84px;max-height:65dvh;overflow:auto}.chapters{max-width:100%;gap:10px}.chapter{min-width:49px}.status{bottom:125px}.copy{bottom:33%}.copy h1{font-size:clamp(45px,13vw,105px)}}
 </style>
 </head>
 <body>
@@ -67,11 +72,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
   <header class="top">
     <div class="brand"><i class="mark"></i><span>NOCTURNE</span></div>
     <div class="utility">
-      <button class="toggle" id="audioToggle" aria-pressed="false">Audio Off</button>
-      <div class="meta"><span>An optical study / 002</span><span>Living matter</span></div>
+      <button class="toggle" id="langToggle" aria-label="Change language">PT / EN</button><button class="toggle" id="presetToggle" aria-expanded="false" aria-controls="library">Presets</button><button class="toggle" id="audioToggle" aria-pressed="false">Audio Off</button>
+      <div class="meta"><span>An optical study / 003</span><span>Living matter</span></div>
     </div>
   </header>
 
+  <aside id="library" class="library" hidden aria-label="Preset library"><div class="libhead"><span id="libTitle">MATTER ARCHIVE / 01</span><button id="closeLibrary" aria-label="Close">×</button></div><div id="presetList"></div><button id="rebuild" class="rebuild">↻ Rebuild sculpture</button></aside>
   <section class="copy" id="copy">
     <div class="kicker" id="kicker">01 / The unseen</div>
     <h1 id="heading">Absence.</h1>
@@ -122,7 +128,7 @@ let px=.68,py=.45,x=px,y=py,dragX=0,dragY=0;
 let hold=false,energy=0,burst=0,scale=1,pulseAlpha=0,idle=0;
 let wheelAccum=0,turbulence=0,regen=0,pinchStart=0;
 let pointers = new Map();
-const COUNT = Math.min(innerWidth < 700 ? 9000 : 15000, 15000);
+const COUNT = innerWidth < 700 ? 7200 : 12500;
 const pts=[];
 let seed=82031;
 function rand(){ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; }
@@ -151,7 +157,7 @@ const texts = [
   ['05 / The return','Rebirth.','Everything collapses, burns, and reorganizes itself into a new living body.','Move gently to guide<br>Hold for ignition']
 ];
 function setCopy(i){
-  const [k,h,d,hi]=texts[i];
+  const [k,h,d,hi]=(language==="pt"?ptTexts:texts)[i];
   kickerEl.textContent=k;headingEl.textContent=h;descEl.textContent=d;hintEl.innerHTML=hi;liveEl.textContent=h;
 }
 function go(n){
@@ -161,9 +167,41 @@ function go(n){
   copy.classList.add('switch'); clearTimeout(transitionTimer);
   transitionTimer=setTimeout(()=>{setCopy(n); copy.classList.remove('switch')},reduced?0:240);
   document.querySelectorAll('[data-scene]').forEach((el,i)=>el.setAttribute('aria-current', i===n));
-  nextBtn.innerHTML=(n===texts.length-1?'Begin again':'Next act')+' <span aria-hidden="true">↗</span>';
+  nextBtn.innerHTML=(n===texts.length-1?tr('Begin again','Recomeçar'):tr('Next act','Próximo ato'))+' <span aria-hidden="true">↗</span>';
 }
-setCopy(0);
+const ptTexts=[
+ ['01 / O invisível','Ausência.','Há uma forma escondida na escuridão. Mova a luz para revelá-la.','Mova para revelar<br>Segure para carregar'],
+ ['02 / A fratura','Descoberta.','Pressione a matéria e abra suas fissuras.','Segure para abrir<br>Solte para dispersar'],
+ ['03 / A atração','Gravidade.','Sua presença dobra o campo ao redor.','Arraste para atrair<br>Use dois dedos para ampliar'],
+ ['04 / A onda','Ressonância.','Cada contato cria uma onda na estrutura.','Toque para criar ondas'],
+ ['05 / O retorno','Renascimento.','A matéria se desfaz e encontra outra forma.','Segure para acender']
+];
+let language='en';try{language=localStorage.getItem('nocturne-language')||((navigator.language||'').startsWith('pt')?'pt':'en')}catch{}
+let preset='none',build=1,previousPreset='none';
+const names={none:['Original acts','Atos originais'],sphere:['Sphere','Esfera'],cube:['Cube','Cubo'],torus:['Torus','Toro'],pyramid:['Pyramid','Pirâmide'],helix:['Helix','Hélice'],can:['Energy can','Lata de energético'],car:['Sports car','Carro esportivo']};
+const library=document.getElementById('library'),presetToggle=document.getElementById('presetToggle'),rebuild=document.getElementById('rebuild');
+const tr=(a,b)=>language==='pt'?b:a;
+function refreshLanguage(){
+ document.documentElement.lang=tr('en','pt-BR');setCopy(scene);
+ document.querySelectorAll('.chapter span').forEach((el,i)=>el.textContent=tr(['Absence','Discovery','Gravity','Resonance','Rebirth'][i],['Ausência','Descoberta','Gravidade','Ressonância','Renascimento'][i]));
+ document.querySelector('.chapters').setAttribute('aria-label',tr('Acts','Atos'));
+ canvas.setAttribute('aria-label',tr('Interactive sculpture. Move light using touch or arrow keys. Hold to charge, release to burst.','Escultura interativa. Mova a luz com toque ou setas. Segure para carregar e solte para dispersar.'));
+ document.querySelectorAll('.stat-label')[0].textContent=tr('Energy','Energia');document.querySelectorAll('.stat-label')[1].textContent=tr('Scale','Escala');
+ document.querySelector('#libTitle').textContent=tr('MATTER ARCHIVE / 01','ARQUIVO DE MATÉRIA / 01');
+ document.querySelector('#closeLibrary').setAttribute('aria-label',tr('Close','Fechar'));
+ presetToggle.textContent=tr('Presets','Formas');rebuild.textContent=tr('↻ Rebuild sculpture','↻ Reconstruir escultura');
+ nextBtn.innerHTML=(scene===4?tr('Begin again','Recomeçar'):tr('Next act','Próximo ato'))+' <span aria-hidden="true">↗</span>';
+ document.querySelector('#langToggle').textContent=tr('EN / PT','PT / EN');
+ document.querySelector('#audioToggle').textContent=document.querySelector('#audioToggle').getAttribute('aria-pressed')==='true'?tr('Audio On','Som ligado'):tr('Audio Off','Som desligado');
+ document.querySelectorAll('.preset').forEach(el=>el.querySelector('span').textContent=names[el.dataset.preset][language==='pt'?1:0]);
+}
+function choosePreset(id){previousPreset=preset;preset=id;build=reduced?1:0;burst=.35;document.querySelectorAll('.preset').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.preset===id)));rebuild.disabled=id==='none';}
+Object.keys(names).forEach((id,i)=>{const b=document.createElement('button');b.className='preset';b.dataset.preset=id;b.setAttribute('aria-pressed',String(id==='none'));const n=document.createElement('i');n.textContent=String(i).padStart(2,'0');const label=document.createElement('span');b.append(n,label);b.onclick=()=>choosePreset(id);document.querySelector('#presetList').append(b)});
+function openLibrary(open){library.hidden=!open;presetToggle.setAttribute('aria-expanded',String(open));if(!open)presetToggle.focus()}
+presetToggle.onclick=()=>openLibrary(library.hidden);document.querySelector('#closeLibrary').onclick=()=>openLibrary(false);addEventListener('keydown',e=>{if(e.key==='Escape'&&!library.hidden)openLibrary(false)});
+rebuild.onclick=()=>{previousPreset='scatter';build=reduced?1:0};rebuild.disabled=true;
+document.querySelector('#langToggle').onclick=()=>{language=language==='pt'?'en':'pt';try{localStorage.setItem('nocturne-language',language)}catch{}refreshLanguage()};
+refreshLanguage();
 document.querySelectorAll('[data-scene]').forEach(btn=>btn.addEventListener('click',()=>go(+btn.dataset.scene)));
 nextBtn.addEventListener('click',()=>go(scene+1));
 
@@ -203,7 +241,8 @@ function releaseBurst(){ if(hold||energy>.12){ burst=Math.min(1,burst + .72 + en
 for(const ev of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(ev,e=>{pointers.delete(e.pointerId); if(pointers.size<2) pinchStart=0; if(pointers.size===0) releaseBurst();});
 addEventListener('blur',()=>{pointers.clear(); hold=false; pinchStart=0;});
 addEventListener('wheel',e=>{
-  scale = Math.max(.72, Math.min(1.65, scale - Math.sign(e.deltaY)*.06));
+  if(e.target.closest('.library'))return;
+  if(e.shiftKey||e.ctrlKey||preset!=='none'){scale = Math.max(.72, Math.min(1.65, scale - Math.sign(e.deltaY)*.06));return;}
   wheelAccum += e.deltaY;
   if(Math.abs(wheelAccum)>140){ go(scene+Math.sign(wheelAccum)); wheelAccum=0; }
 }, {passive:true});
@@ -244,7 +283,7 @@ audioToggle.addEventListener('click', async ()=>{
   audioOn=!audioOn;
   audioToggle.classList.toggle('active',audioOn);
   audioToggle.setAttribute('aria-pressed',String(audioOn));
-  audioToggle.textContent = audioOn ? 'Audio On' : 'Audio Off';
+  audioToggle.textContent = audioOn ? tr('Audio On','Som ligado') : tr('Audio Off','Som desligado');
 });
 
 function sceneShape(s,a,b,r,u,m,t){
@@ -285,9 +324,26 @@ function sceneShape(s,a,b,r,u,m,t){
   return [X,Y,Z];
 }
 
+function presetPoint(id,p,t){
+ const a=p.a,b=p.b,u=p.u,v=p.v,m=p.m,k=p.bias;
+ if(id==='sphere')return [Math.sin(b)*Math.cos(a),Math.cos(b),Math.sin(b)*Math.sin(a)];
+ if(id==='cube'){const q=[u*2-1,v*2-1,m*2-1];q[Math.floor(a/(Math.PI*2)*3)]=k>0?1:-1;return q.map(n=>n*.76)}
+ if(id==='torus'){const r=.76+.27*Math.cos(b*2);return [r*Math.cos(a),.27*Math.sin(b*2),r*Math.sin(a)]}
+ if(id==='pyramid'){const y=u*1.65-.7,r=(1-u)*.9;const side=Math.floor(v*4),z=m*2-1;return side===0?[r,y,z*r]:side===1?[-r,y,z*r]:side===2?[z*r,y,r]:[z*r,y,-r]}
+ if(id==='helix'){const aa=u*Math.PI*6+(v>.5?Math.PI:0),r=m>.92?.35:.64;return [r*Math.cos(aa),u*2.1-1.05,r*Math.sin(aa)]}
+ if(id==='can'){let y=u*2.05-1.025,r=.51;if(y>.85||y<-.88)r=.46;if(v<.13){y=k>0?.99:-1;r=.48*Math.sqrt(m)}return [r*Math.cos(a),y,r*Math.sin(a)]}
+ if(id==='car'){
+  if(v<.32){const side=m>.5?1:-1,front=u>.5?1:-1,r=.30*Math.sqrt(Math.abs(k)),angle=a;return [front*.86+r*Math.cos(angle),.37+r*Math.sin(angle),side*.60+(p.r-.9)*.12]}
+  const X=u*2.65-1.325,roof=Math.max(0,1-Math.pow((X+.13)/.79,4)),width=.59*(.85+.15*Math.sin(Math.PI*u)); 
+  if(v<.60)return [X,-.10-roof*.53*Math.sin(Math.PI*m),width*Math.cos(Math.PI*m)];
+  return [X,.18-.25*m,(k>0?1:-1)*width];
+ }
+ if(id==='scatter')return [Math.sin(a)*2.8,Math.cos(b*3)*2.8,Math.cos(a)*1.8];
+ return sceneShape(scene,a,b,p.r,u,m,t)
+}
 function render(now){
   const dt=Math.min(34, now-last || 16); last=now;
-  const t=reduced?0:now*.001;
+  const t=reduced?0:now*.001;build=Math.min(1,build+dt*.00055);
   const follow=1-Math.exp(-dt*.009);
   x += (px-x)*follow; y += (py-y)*follow;
   const moving = Math.abs(px-x)+Math.abs(py-y)+Math.abs(dragX)+Math.abs(dragY);
@@ -301,7 +357,6 @@ function render(now){
   pulseAlpha *= Math.exp(-dt*.008);
   blend = Math.min(1, blend + dt*.0012); const blendEase = blend*blend*(3-2*blend);
 
-  ctx.clearRect(0,0,w,h);
   ctx.fillStyle='#060606'; ctx.fillRect(0,0,w,h);
 
   const lx=x*w, ly=y*h;
@@ -316,7 +371,7 @@ function render(now){
   const baseCx = w*(w<760?.58:.66), baseCy = h*(w<760?.39:.47);
   const sceneScale = [1.02, .94, 1.14, 1.05, 1.18][scene];
   const size = Math.min(w*.33,h*.38)*sceneScale*scale;
-  const rot = t*.12 + (x-.5)*.9 + burst*.18;
+  const rot = t*.12 + (x-.5)*.9 + burst*.18 + (preset==="car"?.35:0);
   const co=Math.cos(rot), si=Math.sin(rot);
   const tilt=(y-.5)*.62;
 
@@ -336,21 +391,25 @@ function render(now){
       const prev=sceneShape(prevScene,p.a,p.b,p.r,p.u,p.m,t);
       cur=[prev[0]+(cur[0]-prev[0])*blendEase, prev[1]+(cur[1]-prev[1])*blendEase, prev[2]+(cur[2]-prev[2])*blendEase];
     }
+    if(preset!=='none'||build<1){
+      const dest=presetPoint(preset,p,t);
+      if(build<1){const src=presetPoint(previousPreset,p,t);const q=Math.max(0,Math.min(1,(build-p.m*.32)/.68));const e=q*q*(3-2*q);cur=[src[0]+(dest[0]-src[0])*e,src[1]+(dest[1]-src[1])*e,src[2]+(dest[2]-src[2])*e]}else cur=dest;
+    }
     let [X,Y,Z]=cur;
 
     const pullX=(x-.5)*1.8, pullY=(y-.5)*1.6;
-    if(scene===2){
+    if(scene===2 && preset==="none"){
       const g=.19 + energy*.14 + burst*.32;
       X += (-X + pullX)*g*(.35+p.v*.6);
       Y += (-Y + pullY)*g*(.3+p.u*.5);
       Z += Math.sin(p.a*5+t*1.2+p.v*4)*.08 + burst*.25*p.bias;
     }
-    if(scene===3){
+    if(scene===3 && preset==="none"){
       const wave = Math.sin(p.u*26 - t*4.2 + burst*9) * (.08 + burst*.34);
       X += Math.cos(p.a*2+t)*wave;
       Y += Math.sin(p.b*3-t*.8)*wave;
     }
-    if(scene===4){
+    if(scene===4 && preset==="none"){
       const rebuild = regen*.38;
       X *= 1 + rebuild*.25;
       Y *= 1 - rebuild*.12;
@@ -375,11 +434,12 @@ function render(now){
     if(scene===4) light *= 1 + burst*.35 + regen*.16;
 
     const red = scene===4 ? (p.u>.7 || burst>.2) : (scene===2 ? p.u>.92 : (scene===3 ? p.v>.95 : p.u>.975 || (energy>.55 && p.v>.66)));
-    const alpha = Math.min(.95, light*(.3+p.v*.9) + burst*.08);
+    const alpha = Math.max(0,Math.min(.95, light*(.3+p.v*.9) + burst*.08+(preset!=="none"?.12:0)));
     const side = (.45+p.v*1.55)*per*(1+turbulence*.35);
-    ctx.fillStyle = red ? `rgba(255,76,50,${alpha})` : `rgba(236,229,214,${alpha})`;
+    ctx.globalAlpha=Math.round(alpha*24)/24;ctx.fillStyle=red?"#ff4c32":"#ece5d6";
     ctx.fillRect(sx, sy, side, side);
 
+    ctx.globalAlpha=1;
     if((scene===1||scene===4) && (p.u>.985 || (burst>.25 && p.v>.98))){
       ctx.strokeStyle = `rgba(255,108,79,${alpha*.24})`;
       ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(sx + p.bias*10*per, sy + (p.m-.5)*14*per); ctx.stroke();
@@ -402,8 +462,7 @@ function render(now){
   descEl.style.transform = `translate3d(${(x-.5)*7}px, ${(y-.5)*5}px,0)`;
   kickerEl.style.transform = `translate3d(${(x-.5)*10}px,0,0)`;
 
-  energyLabel.textContent = String(Math.round((energy*55 + burst*45))).padStart(2,'0');
-  scaleLabel.textContent = scale.toFixed(2);
+  if(now%100<dt){energyLabel.textContent = String(Math.round((energy*55 + burst*45))).padStart(2,'0');scaleLabel.textContent = scale.toFixed(2);}
 
   if(audioCtx && masterGain && oscA && oscB && filter && noiseGain){
     const nowT = audioCtx.currentTime;
