@@ -1,6 +1,6 @@
 # NOCTURNE / Living Matter
 
-An interactive generative art installation exploring light, matter and perception. Version 0.5, December 2026.
+An interactive generative art installation exploring light, matter and perception. Version 0.6, December 2026.
 
 ## Experience
 
@@ -53,3 +53,7 @@ Source layout: `index.html` (structure), `styles.css` (responsive layout), `app.
 ## v0.5 / GPU Engine
 
 WebGL2 point renderer with perspective projection, luminous circular shaders and batched vertex uploads. CPU still computes procedural particle positions; GPU projects and draws them in one draw call. Canvas 2D fallback on unsupported devices or context loss. Construction drag rotates around two axes, with inertial continuation. Nominal assembly duration ~740 ms; scene transitions ~313 ms. Adaptive particle count and capped GPU pixel ratio remain enabled. Actual FPS, shader compatibility and mobile visual QA are not yet verified.
+
+## v0.6 / Resident GPU
+
+Vite build pipeline, TypeScript gesture and pixel-ratio module (`engine/input.ts`), native WebGL2 shader engine. Construction target and origin buffers are uploaded on construction changes only, while progress, camera and deformation uniforms drive the animation. Original acts still use CPU-generated positions and Canvas 2D remains the fallback. Three.js and full TypeScript migration are not included. Run `npm install`, `npm run dev`, `npm run build` or `npm run typecheck`. Performance and real-device validation remain pending.
