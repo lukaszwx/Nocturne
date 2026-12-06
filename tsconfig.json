@@ -9,9 +9,12 @@
       "ES2022",
       "DOM"
     ],
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "allowJs": true,
+    "checkJs": false
   },
   "include": [
-    "engine/**/*.ts"
+    "engine/**/*.ts",
+    "src/**/*.ts"
   ]
 }
