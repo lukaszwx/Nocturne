@@ -25,6 +25,7 @@ import {FieldAudio} from '../audio/FieldAudio';
 import {useExperience} from '../store/experience';
 import {geometryPoint} from "../engine/geometry.ts";
 import {createGpu} from "../engine/gpu.ts";
+let canReady=false,canLoading=false,logoColor='#8bdb19',logoSeparation=0;
 let hypercarReady=false,hypercarLoading=false,requestedShape:Shape='sphere';
 import {dragDelta,smoothPitch,pixelRatio} from "../../engine/input.ts";
 
@@ -127,16 +128,16 @@ let refreshLanguage= function(){
  query('#audioToggle').textContent=query('#audioToggle').getAttribute('aria-pressed')==='true'?tr('Audio On','Som ligado'):tr('Audio Off','Som desligado');
  document.querySelectorAll<HTMLElement>('.preset').forEach(el=>el.querySelector('span')!.textContent=names[el.dataset.preset as Preset][language==='pt'?1:0]);
 }
-function choosePreset(id:Preset){if(id==='car'&&!hypercarReady)return;previousPreset=preset;preset=id;build=reduced?1:0;burst=.15;captureAssembly();document.querySelectorAll<HTMLElement>('.preset').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.preset===id)));rebuild.disabled=id==='none';}
-shapeIds.forEach((id,i)=>{const b=document.createElement('button');b.className='preset';b.dataset.preset=id;b.setAttribute('aria-pressed',String(id===preset));const n=document.createElement('i');n.textContent=String(i).padStart(2,'0');const label=document.createElement('span');b.append(n,label);b.onclick=()=>{selectShape(id);openLibrary(false)};const preview=document.createElement('canvas');preview.width=152;preview.height=96;b.prepend(preview);const pc=context2d(preview);pc.fillStyle='#eae5db';for(let j=0;id!=='car'&&j<450;j++){const q=presetPoint(id,pts[j],0);pc.globalAlpha=.2+pts[j].v*.7;pc.fillRect(76+(q[0]+q[2]*.28)*35,48+(q[1]+q[2]*.12)*35,1.5,1.5)}query('#presetList').append(b)});
+function choosePreset(id:Preset){if((id==='car'&&!hypercarReady)||(id==='can'&&!canReady))return;previousPreset=preset;preset=id;build=reduced?1:0;burst=.15;captureAssembly();document.querySelectorAll<HTMLElement>('.preset').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.preset===id)));rebuild.disabled=id==='none';}
+shapeIds.forEach((id,i)=>{const b=document.createElement('button');b.className='preset';b.dataset.preset=id;b.setAttribute('aria-pressed',String(id===preset));const n=document.createElement('i');n.textContent=String(i).padStart(2,'0');const label=document.createElement('span');b.append(n,label);b.onclick=()=>{selectShape(id);openLibrary(false)};const preview=document.createElement('canvas');preview.width=152;preview.height=96;b.prepend(preview);const pc=context2d(preview);pc.fillStyle='#eae5db';for(let j=0;id!=='car'&&id!=='can'&&j<450;j++){const q=presetPoint(id,pts[j],0);pc.globalAlpha=.2+pts[j].v*.7;pc.fillRect(76+(q[0]+q[2]*.28)*35,48+(q[1]+q[2]*.12)*35,1.5,1.5)}query('#presetList').append(b)});
 function openLibrary(open:boolean){library.hidden=!open;presetToggle.setAttribute('aria-expanded',String(open));if(!open)presetToggle.focus()}
 presetToggle.onclick=()=>openLibrary(library.hidden);query('#closeLibrary').onclick=()=>openLibrary(false);window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!library.hidden)openLibrary(false)});
 rebuild.onclick=()=>{captureAssembly(true);build=reduced?1:0;openLibrary(false)};rebuild.disabled=true;
 query('#langToggle').onclick=()=>{language=language==='pt'?'en':'pt';useExperience.getState().updatePreferences({language});refreshLanguage()};
 const baseRefresh=refreshLanguage;
 refreshLanguage=function(){baseRefresh();query('#actsMode').textContent=tr('Acts','Atos');query('#constructionMode').textContent=tr('Constructions','Construções');query('#libTitle').textContent=tr('SHAPES','FORMAS');query('#replay').textContent=tr('Restore','Restaurar');query('#colorToggle').textContent=tr('Color','Cor');query('#colorLabel').textContent=tr('Hue','Matiz');query('#strengthLabel').textContent=tr('Intensity','Intensidade');query('#resetColor').textContent=tr('Original','Original');updateConstruction()};
-function updateConstruction(){const id=preset==='none'?lastShape:preset;query('#shapeName').textContent=names[id][language==='pt'?1:0];query('#shapeCount').textContent=String(shapeIds.indexOf(id)+1).padStart(2,'0')+' / '+String(shapeIds.length).padStart(2,'0');query('#constructionLabel').textContent=tr('SHAPE','FORMA')}
-function selectShape(id:Shape){requestedShape=id;if(id==='car'&&!hypercarReady){query('#shapeName').textContent=tr('Loading Hypercar…','Carregando Hypercar…');query('#live').textContent=tr('Loading model','Carregando modelo');void ensureHypercar();return;}useExperience.setState({shape:id});lastShape=id;choosePreset(id);updateConstruction();}
+function updateConstruction(){query('#logoControls').hidden=preset!=='can';const id=preset==='none'?lastShape:preset;query('#shapeName').textContent=names[id][language==='pt'?1:0];query('#shapeCount').textContent=String(shapeIds.indexOf(id)+1).padStart(2,'0')+' / '+String(shapeIds.length).padStart(2,'0');query('#constructionLabel').textContent=tr('SHAPE','FORMA')}
+function selectShape(id:Shape){requestedShape=id;if(id==='can'&&!canReady){query('#shapeName').textContent=tr('Loading Monster…','Carregando Monster…');void ensureCan();return;}if(id==='car'&&!hypercarReady){query('#shapeName').textContent=tr('Loading Hypercar…','Carregando Hypercar…');query('#live').textContent=tr('Loading model','Carregando modelo');void ensureHypercar();return;}useExperience.setState({shape:id});lastShape=id;choosePreset(id);updateConstruction();}
 function changeMode(m:Mode){mode=m;query('#construction').hidden=m!=='construction';copy.hidden=m==='construction';query('.foot').hidden=m==='construction';query('#actsMode').setAttribute('aria-pressed',String(m==='acts'));query('#constructionMode').setAttribute('aria-pressed',String(m==='construction'));library.hidden=true;if(m==='construction')selectShape(lastShape);else choosePreset('none')}
 query('#actsMode').onclick=()=>changeMode('acts');query('#constructionMode').onclick=()=>changeMode('construction');
 function stepShape(n:number){selectShape(shapeIds[(shapeIds.indexOf(requestedShape)+n+shapeIds.length)%shapeIds.length])}
@@ -148,6 +149,7 @@ function applyColor(){hue=+hueInput.value;saturation=+strength.value;particleCol
 {const p=useExperience.getState().preferences;hueInput.value=String(p.hue);strength.value=String(p.saturation);applyColor();}
 function wheelMove(e:PointerEvent){const b=wheel.getBoundingClientRect();hueInput.value=String(Math.round((Math.atan2(e.clientX-b.left-b.width/2,-(e.clientY-b.top-b.height/2))*180/Math.PI+360)%360));applyColor()}
 wheel.onpointerdown=e=>{wheel.setPointerCapture(e.pointerId);wheelMove(e)};wheel.onpointermove=e=>{if(wheel.hasPointerCapture(e.pointerId))wheelMove(e)};hueInput.oninput=strength.oninput=applyColor;query('#resetColor').onclick=()=>{hueInput.value='8';strength.value='85';applyColor();particleColor='#ece5d6';accentColor='#ff4c32';};
+query<HTMLInputElement>('#logoColor').oninput=()=>{logoColor=query<HTMLInputElement>('#logoColor').value};query<HTMLInputElement>('#logoSeparation').oninput=()=>{logoSeparation=Number(query<HTMLInputElement>('#logoSeparation').value)/100};
 function toggleColors(open:boolean){colors.hidden=!open;query('#colorToggle').setAttribute('aria-expanded',String(open))}
 query('#colorToggle').onclick=()=>toggleColors(colors.hidden);query('#closeColors').onclick=()=>toggleColors(false);document.querySelectorAll<HTMLButtonElement>('[data-hue]').forEach(button=>button.onclick=()=>{hueInput.value=button.dataset.hue??'8';strength.value=button.dataset.saturation??'85';applyColor()});window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!colors.hidden)toggleColors(false)});
 refreshLanguage();
@@ -170,11 +172,12 @@ const fieldAudio=new FieldAudio();
 audioToggle.addEventListener('click',async()=>{try{const audioOn=await fieldAudio.toggle();useExperience.getState().updatePreferences({audio:audioOn});audioToggle.classList.toggle('active',audioOn);audioToggle.setAttribute('aria-pressed',String(audioOn));audioToggle.textContent=audioOn?tr('Audio On','Som ligado'):tr('Audio Off','Som desligado');}catch(e){console.warn('Audio unavailable',e)}});
 
 function sceneShape(s:number,a:number,b:number,r:number,u:number,m:number,t:number):Point3{return proceduralScene(s,a,b,r,u,m,t,energy,burst)}
-function presetPoint(id:Preset,p:Fragment,t:number):Point3{if(id==='car'){if(!p.car)throw new Error('Hypercar data not ready');return p.car.position;}return geometryPoint(id,p,t,()=>sceneShape(scene,p.a,p.b,p.r,p.u,p.m,t))}
+function presetPoint(id:Preset,p:Fragment,t:number):Point3{if(id==='can'){if(!p.can)throw Error('Can model not ready');return p.can.position;}if(id==='car'){if(!p.car)throw new Error('Hypercar data not ready');return p.car.position;}return geometryPoint(id,p,t,()=>sceneShape(scene,p.a,p.b,p.r,p.u,p.m,t))}
 let replaying=false,gpuShape:Preset|null=null,gpuReplay=false,gpuStart=1;
 async function ensureHypercar(){if(hypercarReady||hypercarLoading)return;hypercarLoading=true;try{const {loadHypercar}=await import('../engine/hypercar.ts');const points=await loadHypercar(COUNT);for(let i=0;i<COUNT;i++){pts[i].car=points[i];}hypercarReady=true;if(requestedShape==='car'&&mode==='construction')selectShape('car');const preview=document.querySelector<HTMLCanvasElement>('[data-preset="car"] canvas');if(preview){const pc=context2d(preview);pc.clearRect(0,0,152,96);pc.fillStyle='#eae5db';for(let j=0;j<900;j++){const q=points[j].position;pc.globalAlpha=.35+pts[j].v*.6;pc.fillRect(76+(q[0]+q[2]*.28)*43,48+(q[1]+q[2]*.12)*43,1.4,1.4)}}}catch(e){console.warn('Hypercar model unavailable',e);if(requestedShape==='car'){requestedShape=lastShape;updateConstruction();query('#live').textContent=tr('Model unavailable. Try again.','Modelo indisponível. Tente novamente.');query('#shapeName').textContent=tr('Model unavailable','Modelo indisponível');}}finally{hypercarLoading=false}}
+async function ensureCan(){if(canReady||canLoading)return;canLoading=true;try{const {loadCan}=await import('../engine/monsterCan');const points=await loadCan(COUNT);for(let i=0;i<COUNT;i++)pts[i].can=points[i];canReady=true;const preview=document.querySelector<HTMLCanvasElement>('[data-preset="can"] canvas');if(preview){const pc=context2d(preview);pc.clearRect(0,0,152,96);for(let j=0;j<Math.min(COUNT,1200);j++){const q=points[j];pc.fillStyle=q.logo?logoColor:'#ece5d6';pc.globalAlpha=.65;pc.fillRect(76+q.position[0]*36,48+q.position[1]*36,1.3,1.3)}}if(requestedShape==='can'&&mode==='construction')selectShape('can');}catch(e){console.warn('Monster model unavailable',e);if(requestedShape==='can'){requestedShape=lastShape;query('#shapeName').textContent=tr('Model unavailable','Modelo indisponível');}}finally{canLoading=false}}
 function sampleMotion(p:Fragment,progress:number,replay:boolean):Point3{const dest=p.target||presetPoint(gpuShape??preset,p,0),src=p.origin||dest;return interpolateMotion(src,dest,p,progress,replay)}
-function prepareGpu(){if(!gpu?.active||preset==='none')return;for(let i=0;i<COUNT;i++){const p=pts[i],d=p.target||(p.target=presetPoint(preset,p,0)),o=p.origin||d;gpu.data.set([d[0],d[1],d[2],p.v,preset==='car'&&p.car?p.car.light:p.u>.9?1:0],i*5);gpu.motionData.set([o[0],o[1],o[2],p.arcX,p.arcY,p.arcZ,p.stage],i*7)}gpu.upload(COUNT);gpuShape=preset;gpuReplay=replaying;gpuStart=build;}
+function prepareGpu(){if(!gpu?.active||preset==='none')return;for(let i=0;i<COUNT;i++){const p=pts[i],d=p.target||(p.target=presetPoint(preset,p,0)),o=p.origin||d;gpu.data.set([d[0],d[1],d[2],p.v,preset==='can'&&p.can?(p.can.logo?1:0):preset==='car'&&p.car?p.car.light:p.u>.9?1:0],i*5);gpu.motionData.set([o[0],o[1],o[2],p.arcX,p.arcY,p.arcZ,p.stage],i*7)}gpu.upload(COUNT);gpuShape=preset;gpuReplay=replaying;gpuStart=build;}
 function captureAssembly(scatter=false){for(const p of pts){const q=gpu?.active&&gpuShape?sampleMotion(p,gpuStart,gpuReplay):p.current||presetPoint(previousPreset,p,last*.001);p.origin=[...q];p.target=null;p.arcX=Math.cos(p.a);p.arcY=Math.sin(p.a);p.arcZ=Math.sin(p.b);p.stage=stageFor(p,preset)}replaying=scatter;gpuShape=null;}
 function useGpuSafe(){return !!gpu?.active}
 function render(now:number){
@@ -273,13 +276,13 @@ function render(now:number){
     if(scene===0) light *= .8;
     if(scene===4) light *= 1 + burst*.35 + regen*.16;
 
-    const red = scene===4 ? (p.u>.7 || burst>.2) : (scene===2 ? p.u>.92 : (scene===3 ? p.v>.95 : p.u>.975 || (energy>.55 && p.v>.66)));
+    const red = preset==='can'?!!p.can?.logo:scene===4 ? (p.u>.7 || burst>.2) : (scene===2 ? p.u>.92 : (scene===3 ? p.v>.95 : p.u>.975 || (energy>.55 && p.v>.66)));
     const rim=Math.pow(Math.max(0,1-Math.abs(zz)*.75),3)*.18;
     const alpha=Math.max(0,Math.min(1,light*(.42+p.v*.68)+burst*.08+(preset!=='none'?.16+rim:0)));
     const side=Math.max(.45,Math.min(3.2,(.55+p.v*1.15)*per*(1+turbulence*.18)));
-    ctx.globalAlpha=Math.round(alpha*32)/32;ctx.fillStyle=red?accentColor:particleColor;
+    ctx.globalAlpha=Math.round(alpha*32)/32;ctx.fillStyle=red?(preset==='can'?logoColor:accentColor):particleColor;
     ctx.fillRect(sx-side*.5,sy-side*.5,side,side);
-    if(p.v>.88){bloom.globalAlpha=alpha*.44;bloom.fillStyle=red?accentColor:particleColor;bloom.fillRect(sx*bx-1,sy*by-1,2.3,2.3);}
+    if(p.v>.88){bloom.globalAlpha=alpha*.44;bloom.fillStyle=red?(preset==='can'?logoColor:accentColor):particleColor;bloom.fillRect(sx*bx-1,sy*by-1,2.3,2.3);}
 
     ctx.globalAlpha=1;
     if((scene===1||scene===4) && (p.u>.985 || (burst>.25 && p.v>.98))){
@@ -288,7 +291,7 @@ function render(now:number){
     }
   }
 
-  if(gpu?.active)gpu.draw(Math.floor(COUNT*quality),{w,h,cx:baseCx,cy:baseCy,lx,ly,size,yaw:rot,pitch:pitch+(mode==='construction'?0:(y-.5)*.4),dpr:pixelRatio(w,dpr),energy,construction:mode==='construction'?1:0,primary:particleColor,accent:accentColor,gpuMotion:resident?1:0,progress:build,replay:replaying?1:0,time:t,burst,act:scene,prevAct:prevScene,blend:blendEase,regen,pointScale:w<760?.86:1,px:x,py:y,dx:dragX,dy:dragY,dt:dt*.001,touch:hold&&touchingMatter,force:forceIds.indexOf(state.force),intensity:state.intensity,memory:state.behavior==='free'?0:state.behavior==='unstable'?.25:1,impulse});
+  if(gpu?.active)gpu.draw(Math.floor(COUNT*quality),{w,h,cx:baseCx,cy:baseCy,lx,ly,size,yaw:rot,pitch:pitch+(mode==='construction'?0:(y-.5)*.4),dpr:pixelRatio(w,dpr),energy,construction:mode==='construction'?1:0,primary:particleColor,accent:preset==='can'?logoColor:accentColor,logoSeparation:preset==='can'?logoSeparation:0,gpuMotion:resident?1:0,progress:build,replay:replaying?1:0,time:t,burst,act:scene,prevAct:prevScene,blend:blendEase,regen,pointScale:w<760?.86:1,px:x,py:y,dx:dragX,dy:dragY,dt:dt*.001,touch:hold&&touchingMatter,force:forceIds.indexOf(state.force),intensity:state.intensity,memory:state.behavior==='free'?0:state.behavior==='unstable'?.25:1,impulse});
  impulse=0;
   if(!useGpu){ctx.globalAlpha=1;ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.64;ctx.imageSmoothingEnabled=true;ctx.drawImage(layer,0,0,w,h);ctx.restore();}
   if(!reduced&&!useGpu){
