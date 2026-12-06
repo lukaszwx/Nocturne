@@ -1,3 +1,4 @@
+import {useExperience} from './src/store/experience';
 import {geometryPoint} from "./geometry.js";
 import {createGpu} from "./gpu.js";
 let hypercarReady=false,hypercarLoading=false;
@@ -81,7 +82,7 @@ const ptTexts=[
  ['04 / A onda','Ressonância.','Cada contato cria uma onda na estrutura.','Toque para criar ondas'],
  ['05 / O retorno','Renascimento.','A matéria se desfaz e encontra outra forma.','Segure para acender']
 ];
-let language='en';try{language=localStorage.getItem('nocturne-language')||((navigator.language||'').startsWith('pt')?'pt':'en')}catch{}
+let language=useExperience.getState().preferences.language;
 let preset='none',build=1,previousPreset='none';
 const names={none:['Original acts','Atos originais'],sphere:['Sphere','Esfera'],cube:['Cube','Cubo'],torus:['Torus','Toro'],pyramid:['Pyramid','Pirâmide'],helix:['Helix','Hélice'],can:['Energy can','Lata de energético'],car:['Sports car','Carro esportivo']};
 const library=document.getElementById('library'),presetToggle=document.getElementById('presetToggle'),rebuild=document.getElementById('rebuild');
@@ -106,21 +107,21 @@ shapeIds.forEach((id,i)=>{const b=document.createElement('button');b.className='
 function openLibrary(open){library.hidden=!open;presetToggle.setAttribute('aria-expanded',String(open));if(!open)presetToggle.focus()}
 presetToggle.onclick=()=>openLibrary(library.hidden);document.querySelector('#closeLibrary').onclick=()=>openLibrary(false);addEventListener('keydown',e=>{if(e.key==='Escape'&&!library.hidden)openLibrary(false)});
 rebuild.onclick=()=>{captureAssembly(true);build=reduced?1:0;openLibrary(false)};rebuild.disabled=true;
-document.querySelector('#langToggle').onclick=()=>{language=language==='pt'?'en':'pt';try{localStorage.setItem('nocturne-language',language)}catch{}refreshLanguage()};
+document.querySelector('#langToggle').onclick=()=>{language=language==='pt'?'en':'pt';useExperience.getState().updatePreferences({language});refreshLanguage()};
 const baseRefresh=refreshLanguage;
 refreshLanguage=function(){baseRefresh();document.querySelector('#actsMode').textContent=tr('Acts','Atos');document.querySelector('#constructionMode').textContent=tr('Constructions','Construções');document.querySelector('#libTitle').textContent=tr('SHAPES','FORMAS');document.querySelector('#replay').textContent=tr('Restore','Restaurar');document.querySelector('#colorToggle').textContent=tr('Color','Cor');document.querySelector('#colorLabel').textContent=tr('Hue','Matiz');document.querySelector('#strengthLabel').textContent=tr('Intensity','Intensidade');document.querySelector('#resetColor').textContent=tr('Original','Original');updateConstruction()};
 function updateConstruction(){const id=preset==='none'?lastShape:preset;document.querySelector('#shapeName').textContent=names[id][language==='pt'?1:0];document.querySelector('#shapeCount').textContent=String(shapeIds.indexOf(id)+1).padStart(2,'0')+' / '+String(shapeIds.length).padStart(2,'0');document.querySelector('#constructionLabel').textContent=tr('SHAPE','FORMA')}
-function selectShape(id){lastShape=id;choosePreset(id);updateConstruction();if(id==='car')ensureHypercar()}
+function selectShape(id){useExperience.setState({shape:id});lastShape=id;choosePreset(id);updateConstruction();if(id==='car')ensureHypercar()}
 function changeMode(m){mode=m;document.querySelector('#construction').hidden=m!=='construction';copy.hidden=m==='construction';document.querySelector('.foot').hidden=m==='construction';document.querySelector('#actsMode').setAttribute('aria-pressed',String(m==='acts'));document.querySelector('#constructionMode').setAttribute('aria-pressed',String(m==='construction'));library.hidden=true;if(m==='construction')selectShape(lastShape);else choosePreset('none')}
 document.querySelector('#actsMode').onclick=()=>changeMode('acts');document.querySelector('#constructionMode').onclick=()=>changeMode('construction');
 function stepShape(n){selectShape(shapeIds[(shapeIds.indexOf(lastShape)+n+shapeIds.length)%shapeIds.length])}
 document.querySelector('#prevShape').onclick=()=>stepShape(-1);document.querySelector('#nextShape').onclick=()=>stepShape(1);document.querySelector('#replay').onclick=()=>{captureAssembly(true);build=reduced?1:0};
 let swipeStart=0;const selector=document.querySelector('.selector');selector.addEventListener('touchstart',e=>swipeStart=e.changedTouches[0].clientX,{passive:true});selector.addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-swipeStart;if(Math.abs(d)>45)stepShape(d<0?1:-1)},{passive:true});
 const colors=document.querySelector('#colors'),wheel=document.querySelector('#wheel'),hueInput=document.querySelector('#hue'),strength=document.querySelector('#strength');
-function applyColor(){hue=+hueInput.value;saturation=+strength.value;particleColor='hsl('+hue+' '+saturation+'% 73%)';accentColor='hsl('+hue+' '+saturation+'% 55%)';const a=hue*Math.PI/180;document.querySelector('#wheelDot').style.left=(50+41*Math.sin(a))+'%';document.querySelector('#wheelDot').style.top=(50-41*Math.cos(a))+'%';try{localStorage.setItem('nocturne-color',JSON.stringify([hue,saturation]))}catch{}}
-try{const c=JSON.parse(localStorage.getItem('nocturne-color'));if(Array.isArray(c)){hueInput.value=c[0];strength.value=c[1];applyColor()}}catch{}
+function applyColor(){hue=+hueInput.value;saturation=+strength.value;particleColor='hsl('+hue+' '+saturation+'% 73%)';accentColor='hsl('+hue+' '+saturation+'% 55%)';const a=hue*Math.PI/180;document.querySelector('#wheelDot').style.left=(50+41*Math.sin(a))+'%';document.querySelector('#wheelDot').style.top=(50-41*Math.cos(a))+'%';useExperience.getState().updatePreferences({hue,saturation});}
+{const p=useExperience.getState().preferences;hueInput.value=p.hue;strength.value=p.saturation;applyColor();}
 function wheelMove(e){const b=wheel.getBoundingClientRect();hueInput.value=Math.round((Math.atan2(e.clientX-b.left-b.width/2,-(e.clientY-b.top-b.height/2))*180/Math.PI+360)%360);applyColor()}
-wheel.onpointerdown=e=>{wheel.setPointerCapture(e.pointerId);wheelMove(e)};wheel.onpointermove=e=>{if(wheel.hasPointerCapture(e.pointerId))wheelMove(e)};hueInput.oninput=strength.oninput=applyColor;document.querySelector('#resetColor').onclick=()=>{hueInput.value=8;strength.value=85;applyColor();particleColor='#ece5d6';accentColor='#ff4c32';try{localStorage.removeItem('nocturne-color')}catch{}};
+wheel.onpointerdown=e=>{wheel.setPointerCapture(e.pointerId);wheelMove(e)};wheel.onpointermove=e=>{if(wheel.hasPointerCapture(e.pointerId))wheelMove(e)};hueInput.oninput=strength.oninput=applyColor;document.querySelector('#resetColor').onclick=()=>{hueInput.value=8;strength.value=85;applyColor();particleColor='#ece5d6';accentColor='#ff4c32';};
 function toggleColors(open){colors.hidden=!open;document.querySelector('#colorToggle').setAttribute('aria-expanded',String(open))}
 document.querySelector('#colorToggle').onclick=()=>toggleColors(colors.hidden);document.querySelector('#closeColors').onclick=()=>toggleColors(false);
 refreshLanguage();
@@ -203,7 +204,7 @@ let audioOn=false;
 audioToggle.addEventListener('click', async ()=>{
   ensureAudio();
   if(audioCtx.state==='suspended') await audioCtx.resume();
-  audioOn=!audioOn;
+  audioOn=!audioOn;useExperience.getState().updatePreferences({audio:audioOn});
   audioToggle.classList.toggle('active',audioOn);
   audioToggle.setAttribute('aria-pressed',String(audioOn));
   audioToggle.textContent = audioOn ? tr('Audio On','Som ligado') : tr('Audio Off','Som desligado');
