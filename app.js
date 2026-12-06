@@ -1,3 +1,5 @@
+import {sceneShape as proceduralScene} from './src/engine/scenes';
+import {interpolateMotion,stageFor} from './src/engine/morph';
 import {FieldAudio} from './src/audio/FieldAudio';
 import {useExperience} from './src/store/experience';
 import {geometryPoint} from "./src/engine/geometry.ts";
@@ -186,50 +188,13 @@ addEventListener('keyup',e=>{ if(e.key===' ') releaseBurst(); });
 const fieldAudio=new FieldAudio();
 audioToggle.addEventListener('click',async()=>{try{const audioOn=await fieldAudio.toggle();useExperience.getState().updatePreferences({audio:audioOn});audioToggle.classList.toggle('active',audioOn);audioToggle.setAttribute('aria-pressed',String(audioOn));audioToggle.textContent=audioOn?tr('Audio On','Som ligado'):tr('Audio Off','Som desligado');}catch(e){console.warn('Audio unavailable',e)}});
 
-function sceneShape(s,a,b,r,u,m,t){
-  let X=0,Y=0,Z=0;
-  if(s===0){
-    const f=1+.12*Math.sin(a*5+b*9+t*.35)+.07*Math.cos(b*23-a*3);
-    X=Math.sin(b)*Math.cos(a)*r*f;
-    Y=Math.cos(b)*r*1.18;
-    Z=Math.sin(b)*Math.sin(a)*r*f;
-    X+=.12*Math.sin(Y*6+t*.4);
-  } else if(s===1){
-    const rr=.72+.28*Math.cos(b);
-    const twist=a+b*.9+t*.07;
-    const crack=Math.sin(a*3+b*2+t*.2)>0?1:-1;
-    X=rr*Math.cos(twist)+crack*(.05+energy*.18+burst*.2);
-    Z=rr*Math.sin(twist);
-    Y=(.38*Math.sin(b)*Math.sin(a*2)+.42*Math.cos(b))*1.45 + crack*.12;
-  } else if(s===2){
-    const rr=b/Math.PI;
-    const twist=a+rr*8+t*.16;
-    X=Math.cos(twist)*rr*(1.1+energy*.4);
-    Y=Math.sin(twist)*rr*.82;
-    Z=(r-.92)*2.1+Math.sin(a*3+rr*9+t*.4)*.18;
-    Y+=Math.sin(rr*13+a+t*.7)*.12;
-  } else if(s===3){
-    const wave=Math.sin(a*4+b*5-t*1.2+burst*5)*.18;
-    const rr=.76+.22*Math.sin(b*3+t*.4);
-    X=Math.sin(b)*Math.cos(a)*(rr+wave);
-    Z=Math.sin(b)*Math.sin(a)*(rr+wave);
-    Y=(Math.cos(b)*1.05 + Math.sin(a*3+t*.8)*.14);
-  } else {
-    const rr=.28 + Math.pow(u,.68)*1.12;
-    const ang=a + t*.18 + rr*3.4;
-    X=Math.cos(ang)*rr + Math.sin(b*7+t*.5)*.14;
-    Z=Math.sin(ang)*rr + Math.cos(a*5-t*.3)*.14;
-    Y=(m-.5)*2.2 + Math.sin(rr*7+t*.4)*.22;
-  }
-  return [X,Y,Z];
-}
-
+function sceneShape(s,a,b,r,u,m,t){return proceduralScene(s,a,b,r,u,m,t,energy,burst)}
 function presetPoint(id,p,t){if(id==='car'&&p.car)return p.car.position;return geometryPoint(id,p,t,()=>sceneShape(scene,p.a,p.b,p.r,p.u,p.m,t))}
 let replaying=false,gpuShape=null,gpuReplay=false,gpuStart=1;
 async function ensureHypercar(){if(hypercarReady||hypercarLoading)return;hypercarLoading=true;try{const {loadHypercar}=await import('./src/engine/hypercar.ts');const points=await loadHypercar(COUNT);if(preset==='car'){captureAssembly();}for(let i=0;i<COUNT;i++){pts[i].car=points[i];if(preset==='car'){pts[i].stage=points[i].stage;pts[i].target=null}}hypercarReady=true;if(preset==='car'){build=reduced?1:0;gpuShape=null;}const preview=document.querySelector('[data-preset="car"] canvas');if(preview){const pc=preview.getContext('2d');pc.clearRect(0,0,152,96);pc.fillStyle='#eae5db';for(let j=0;j<900;j++){const q=points[j].position;pc.globalAlpha=.35+pts[j].v*.6;pc.fillRect(76+(q[0]+q[2]*.28)*43,48+(q[1]+q[2]*.12)*43,1.4,1.4)}}}catch(e){console.warn('Hypercar model unavailable; procedural fallback retained',e)}finally{hypercarLoading=false}}
-function sampleMotion(p,progress,replay){const dest=p.target||presetPoint(gpuShape,p,0),src=p.origin||dest;const phase=replay?Math.max(0,(progress-.2)/.8):progress;const q=Math.max(0,Math.min(1,(phase-(p.stage||0)*.18)/.82));const e=q*q*(3-2*q),a=Math.sin(Math.PI*e)*.3+(replay?Math.sin(Math.PI*Math.min(1,progress/.2)/2)*(1-e)*1.15:0);return [src[0]+(dest[0]-src[0])*e+p.arcX*a,src[1]+(dest[1]-src[1])*e+p.arcY*a,src[2]+(dest[2]-src[2])*e+p.arcZ*a]}
+function sampleMotion(p,progress,replay){const dest=p.target||presetPoint(gpuShape,p,0),src=p.origin||dest;return interpolateMotion(src,dest,p,progress,replay)}
 function prepareGpu(){if(!gpu?.active||preset==='none')return;for(let i=0;i<COUNT;i++){const p=pts[i],d=p.target||(p.target=presetPoint(preset,p,0)),o=p.origin||d;gpu.data.set([d[0],d[1],d[2],p.v,preset==='car'&&p.car?p.car.light:p.u>.9?1:0],i*5);gpu.motionData.set([o[0],o[1],o[2],p.arcX,p.arcY,p.arcZ,p.stage],i*7)}gpu.upload(COUNT);gpuShape=preset;gpuReplay=replaying;gpuStart=build;}
-function captureAssembly(scatter=false){for(const p of pts){const q=gpu?.active&&gpuShape?sampleMotion(p,gpuStart,gpuReplay):p.current||presetPoint(previousPreset,p,last*.001);p.origin=q.slice();p.target=null;p.arcX=Math.cos(p.a);p.arcY=Math.sin(p.a);p.arcZ=Math.sin(p.b);p.stage=preset==='car'&&p.car?p.car.stage:preset==='can'?(1-p.u):preset==='pyramid' ? p.u : preset==='car'?(p.v<.32?.3:p.v>.6?.05:.65):p.m}replaying=scatter;gpuShape=null;}
+function captureAssembly(scatter=false){for(const p of pts){const q=gpu?.active&&gpuShape?sampleMotion(p,gpuStart,gpuReplay):p.current||presetPoint(previousPreset,p,last*.001);p.origin=q.slice();p.target=null;p.arcX=Math.cos(p.a);p.arcY=Math.sin(p.a);p.arcZ=Math.sin(p.b);p.stage=stageFor(p,preset)}replaying=scatter;gpuShape=null;}
 function useGpuSafe(){return !!gpu?.active}
 function render(now){
   const raw=now-last||16;const dt=Math.min(65,raw);last=now;frameAvg+=(Math.min(raw,100)-frameAvg)*.035;if(!reduced&&++renderCount%30===0){if(frameAvg>26)quality=Math.max(.25,quality-.12);else if(frameAvg<18)quality=Math.min(1,quality+.025)}
