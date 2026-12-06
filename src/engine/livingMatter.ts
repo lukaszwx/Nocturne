@@ -1,11 +1,11 @@
-export interface LivingInput { dt:number; x:number;y:number; dx:number;dy:number; held:boolean; yaw:number;pitch:number; radius:number; }
+export interface LivingInput { dt:number; x:number;y:number; dx:number;dy:number; held:boolean; yaw:number;pitch:number; radius:number; force:number; intensity:number; memory:number; impulse:number; }
 export function createLivingMatter(gl:WebGL2RenderingContext,count:number,target:WebGLBuffer){
  const vs=`#version 300 es
  precision highp float;
  layout(location=0) in vec3 target;
  layout(location=1) in vec3 offset;
  layout(location=2) in vec3 velocity;
- uniform float dt,held,yaw,pitch,radius;
+ uniform float dt,held,yaw,pitch,radius,force,intensity,memory,impulse;
  uniform vec2 pointer,drag;
  out vec3 nextOffset;out vec3 nextVelocity;
  void main(){
@@ -16,10 +16,21 @@ export function createLivingMatter(gl:WebGL2RenderingContext,count:number,target
   vec2 projected=view.xy*4.5/max(1.3,4.5-view.z);
   vec2 d=pointer-projected;
   float influence=exp(-dot(d,d)/max(.01,radius*radius))*held;
-  vec3 f=vec3((d*9.+drag*32.)*influence,0.);
+  vec2 direction=d/max(.06,length(d));
+  vec2 tangent=vec2(-direction.y,direction.x);
+  vec2 action=d*9.+drag*32.;
+  if(force>.5&&force<1.5)action=direction*14.;
+  else if(force<2.5&&force>1.5)action=-direction*18.;
+  else if(force<3.5&&force>2.5)action=-direction*28.;
+  else if(force<4.5&&force>3.5)action=tangent*15.+d*4.;
+  else if(force<5.5&&force>4.5)action=drag*50.+vec2(sin(projected.y*5.),cos(projected.x*5.))*5.;
+  else if(force<6.5&&force>5.5)action=vec2(0.,12.);
+  else if(force>6.5)action=-projected*12.;
+  vec3 f=vec3(action*influence*intensity,0.);
+  vec3 explosion=normalize(p+vec3(.0001))*impulse*5.5;
   f.yz=mat2(cp,-sp,sp,cp)*f.yz;
   vec3 localForce=vec3(f.x*c+f.z*s,f.y,-f.x*s+f.z*c);
-  vec3 v=(velocity+(localForce-offset*12.)*dt)*exp(-4.2*dt);
+  vec3 v=(velocity+explosion+(localForce-offset*12.*memory)*dt)*exp(-mix(1.6,4.2,memory)*dt);
   nextVelocity=clamp(v,vec3(-8.),vec3(8.));
   nextOffset=clamp(offset+nextVelocity*dt,vec3(-2.5),vec3(2.5));
   gl_Position=vec4(0.);
@@ -42,12 +53,12 @@ export function createLivingMatter(gl:WebGL2RenderingContext,count:number,target
  }
  const tf=gl.createTransformFeedback();if(!tf)throw Error('Living feedback allocation');
  const u=(name:string)=>gl.getUniformLocation(program,name);
- const loc={dt:u('dt'),held:u('held'),yaw:u('yaw'),pitch:u('pitch'),radius:u('radius'),pointer:u('pointer'),drag:u('drag')};
+ const loc={dt:u('dt'),held:u('held'),yaw:u('yaw'),pitch:u('pitch'),radius:u('radius'),force:u('force'),intensity:u('intensity'),memory:u('memory'),impulse:u('impulse'),pointer:u('pointer'),drag:u('drag')};
  let front=0;gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
  return {
   step(input:LivingInput){
    gl.useProgram(program);gl.bindVertexArray(vaos[front]);gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK,tf);gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,buffers[1-front]);
-   gl.uniform1f(loc.dt,Math.min(.033,Math.max(0,input.dt)));gl.uniform1f(loc.held,input.held?1:0);gl.uniform1f(loc.yaw,input.yaw);gl.uniform1f(loc.pitch,input.pitch);gl.uniform1f(loc.radius,input.radius);gl.uniform2f(loc.pointer,input.x,input.y);gl.uniform2f(loc.drag,input.dx,input.dy);
+   gl.uniform1f(loc.dt,Math.min(.033,Math.max(0,input.dt)));gl.uniform1f(loc.held,input.held?1:0);gl.uniform1f(loc.yaw,input.yaw);gl.uniform1f(loc.pitch,input.pitch);gl.uniform1f(loc.radius,input.radius);gl.uniform1f(loc.force,input.force);gl.uniform1f(loc.intensity,input.intensity);gl.uniform1f(loc.memory,input.memory);gl.uniform1f(loc.impulse,input.impulse);gl.uniform2f(loc.pointer,input.x,input.y);gl.uniform2f(loc.drag,input.dx,input.dy);
    gl.enable(gl.RASTERIZER_DISCARD);gl.beginTransformFeedback(gl.POINTS);gl.drawArrays(gl.POINTS,0,count);gl.endTransformFeedback();gl.disable(gl.RASTERIZER_DISCARD);
    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,null);gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK,null);gl.bindVertexArray(null);front=1-front;
   },
