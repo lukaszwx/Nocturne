@@ -126,7 +126,6 @@ wheel.onpointerdown=e=>{wheel.setPointerCapture(e.pointerId);wheelMove(e)};wheel
 function toggleColors(open){colors.hidden=!open;document.querySelector('#colorToggle').setAttribute('aria-expanded',String(open))}
 document.querySelector('#colorToggle').onclick=()=>toggleColors(colors.hidden);document.querySelector('#closeColors').onclick=()=>toggleColors(false);
 refreshLanguage();
-changeMode('construction');
 document.querySelectorAll('[data-scene]').forEach(btn=>btn.addEventListener('click',()=>go(+btn.dataset.scene)));
 nextBtn.addEventListener('click',()=>go(scene+1));
 
@@ -369,4 +368,5 @@ function render(now){
   const decay=Math.exp(-dt*.009);dragX*=decay;dragY*=decay;
   requestAnimationFrame(render);
 }
+changeMode('construction');
 requestAnimationFrame(render);
