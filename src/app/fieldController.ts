@@ -189,14 +189,28 @@ function sampleMotion(p:Fragment,progress:number,replay:boolean):Point3{const de
 function prepareGpu(){if(!gpu?.active||preset==='none')return;for(let i=0;i<COUNT;i++){const p=pts[i],d=p.target||(p.target=presetPoint(preset,p,0)),o=p.origin||d;gpu.data.set([d[0],d[1],d[2],p.v,preset==='can'&&p.can?(p.can.logo?1:0):preset==='car'&&p.car?p.car.light:p.u>.9?1:0],i*5);gpu.motionData.set([o[0],o[1],o[2],p.arcX,p.arcY,p.arcZ,p.stage],i*7)}gpu.upload(COUNT);gpuShape=preset;gpuReplay=replaying;gpuStart=build;}
 function captureAssembly(scatter=false){gpu?.resetMatter();for(const p of pts){const q=gpu?.active&&gpuShape?sampleMotion(p,gpuStart,gpuReplay):p.current||presetPoint(previousPreset,p,last*.001);p.origin=[...q];p.target=null;p.arcX=Math.cos(p.a);p.arcY=Math.sin(p.a);p.arcZ=Math.sin(p.b);p.stage=stageFor(p,preset)}replaying=scatter;gpuShape=null;}
 function useGpuSafe(){return !!gpu?.active}
+const perfLab=element('perfLab'),perfReport=element('perfReport'),perfReadout=element('perfReadout');
+const perfPhysics=element<HTMLInputElement>('perfPhysics');let physicsEnabled=true;
+type PerfSample={frame:number;cpu:number;physics:number;submit:number;gpu:number|null};
+let benchStart=0,benchSamples:PerfSample[][]=[[],[]],benchShape:Preset='none',benchYaw=0,benchLogo=0,benchQuality=1,benchResolution=1,benchPhysics=true,reportText='',perfUpdate=0;
+const showLab=(open:boolean)=>{perfLab.hidden=!open;query('#perfToggle').setAttribute('aria-expanded',String(open));};
+query('#perfToggle').onclick=()=>showLab(perfLab.hidden);query('#perfClose').onclick=()=>showLab(false);
+perfPhysics.onchange=()=>{physicsEnabled=perfPhysics.checked;gpu?.resetMatter();};
+const avg=(v:number[])=>v.length?v.reduce((a,b)=>a+b,0)/v.length:0;
+function summarize(a:PerfSample[]){const frames=a.map(x=>x.frame).sort((a,b)=>a-b);const g=a.flatMap(x=>x.gpu===null?[]:[x.gpu]);return {fps:frames.length?+(1000/Math.max(1,avg(frames))).toFixed(1):null,p95ms:+(frames[Math.floor((frames.length-1)*.95)]||0).toFixed(1),cpuMs:+avg(a.map(x=>x.cpu)).toFixed(2),physicsSubmitMs:+avg(a.map(x=>x.physics)).toFixed(2),renderSubmitMs:+avg(a.map(x=>x.submit)).toFixed(2),gpuMs:g.length?+avg(g).toFixed(2):null,samples:a.length};}
+function finishBench(cancel=false){benchStart=0;hold=false;touchingMatter=false;dragX=dragY=0;yaw=benchYaw;logoSeparation=benchLogo;quality=benchQuality;venomResolution=benchResolution;physicsEnabled=benchPhysics;perfPhysics.checked=physicsEnabled;perfPhysics.disabled=false;gpu?.resetMatter();query<HTMLButtonElement>('#perfRun').disabled=false;if(cancel){perfReport.textContent='Teste interrompido: forma alterada ou aba oculta.';return;}reportText=JSON.stringify({shape:benchShape,renderer:gpu?.active?'WebGL2':'Canvas2D',livingAvailable:!!gpu?.livingActive,viewport:[w,h],deviceDpr:devicePixelRatio,particles:Math.floor(COUNT*benchQuality),resolution:benchResolution,physicsOn:summarize(benchSamples[0]),physicsOff:summarize(benchSamples[1]),note:'GPU time includes physics and render; CPU submit is not GPU execution time.'},null,2);perfReport.textContent=reportText;}
+query('#perfRun').onclick=()=>{if(!gpu?.livingActive||preset==='none'){perfReport.textContent='Selecione uma forma com física WebGL2 disponível.';return;}if(build<1){perfReport.textContent='Aguarde a montagem da forma terminar.';return;}benchShape=preset;benchYaw=yaw;benchLogo=logoSeparation;benchQuality=quality;benchResolution=venomResolution;benchPhysics=physicsEnabled;benchSamples=[[],[]];benchStart=performance.now();physicsEnabled=true;perfPhysics.checked=true;perfPhysics.disabled=true;query<HTMLButtonElement>('#perfRun').disabled=true;gpu.resetMatter();perfReport.textContent='Teste A/B em execução. Não toque no campo.';};
+query('#perfCopy').onclick=async()=>{try{await navigator.clipboard.writeText(reportText||perfReadout.textContent||'');}catch{perfReport.textContent=reportText||perfReadout.textContent;}};
 let lastPaint=0,venomResolution=1,venomFrames=0,venomAvg=16.7,venomLast=0;
 function render(now:number){
-  if(document.hidden){last=now;requestAnimationFrame(render);return;}
-  const activeMotion=hold||Math.abs(yawVelocity)+Math.abs(pitchVelocity)>.003||build<1||burst>.04;
-  if(mobileBudget&&preset!=='can'&&!activeMotion&&now-lastPaint<31){requestAnimationFrame(render);return;}lastPaint=now;
-  if(mobileBudget&&preset==='can'){const vdt=venomLast?Math.min(70,now-venomLast):16.7;venomLast=now;venomAvg+=(vdt-venomAvg)*.1;if(++venomFrames%20===0){if(venomAvg>20)venomResolution=Math.max(.65,venomResolution-.1);else if(venomAvg<17.5)venomResolution=Math.min(1,venomResolution+.05);}}else{venomLast=0;venomFrames=0;venomAvg=16.7;}
+  if(document.hidden){if(benchStart)finishBench(true);last=now;requestAnimationFrame(render);return;}
+  const profiling=!perfLab.hidden||!!benchStart;const frameStarted=profiling?performance.now():0;
+  if(benchStart){if(preset!==benchShape){finishBench(true);}else{const elapsed=now-benchStart;if(elapsed>=8000){finishBench();}else{const phase=elapsed%4000;const on=elapsed<4000;if(physicsEnabled!==on){physicsEnabled=on;perfPhysics.checked=on;gpu?.resetMatter();}hold=true;touchingMatter=true;px=.5+.12*Math.sin(phase*.004);py=.36+.08*Math.cos(phase*.004);dragX=.008*Math.cos(phase*.004);dragY=.005*Math.sin(phase*.004);yaw=benchYaw+.55*Math.sin(phase*.002);if(preset==='can')logoSeparation=.35+.3*Math.sin(phase*.003);}}}
+  const activeMotion=!!benchStart||hold||Math.abs(yawVelocity)+Math.abs(pitchVelocity)>.003||build<1||burst>.04;
+  if(!profiling&&mobileBudget&&preset!=='can'&&!activeMotion&&now-lastPaint<31){requestAnimationFrame(render);return;}lastPaint=now;
+  if(mobileBudget&&preset==='can'){const vdt=venomLast?Math.min(70,now-venomLast):16.7;venomLast=now;venomAvg+=(vdt-venomAvg)*.1;if(!benchStart&&++venomFrames%20===0){if(venomAvg>20)venomResolution=Math.max(.65,venomResolution-.1);else if(venomAvg<17.5)venomResolution=Math.min(1,venomResolution+.05);}}else{venomLast=0;venomFrames=0;venomAvg=16.7;}
  const state=useExperience.getState();
-  const raw=now-last||16;const dt=Math.min(65,raw);last=now;frameAvg+=(Math.min(raw,100)-frameAvg)*.035;if(!reduced&&activeMotion&&++renderCount%15===0){if(frameAvg>29)quality=Math.max(.35,quality-.15);else if(frameAvg<17.5)quality=Math.min(1,quality+.035)}
+  const raw=now-last||16;const dt=Math.min(65,raw);last=now;frameAvg+=(Math.min(raw,100)-frameAvg)*.035;if(!benchStart&&!reduced&&activeMotion&&++renderCount%15===0){if(frameAvg>29)quality=Math.max(.35,quality-.15);else if(frameAvg<17.5)quality=Math.min(1,quality+.035)}
   const t=reduced?0:now*.001;build=Math.min(1,build+dt*.00135);if(mode==='construction')assemblyFill.style.transform='scaleX('+build+')';
   const follow=1-Math.exp(-dt*.035);
   x += (px-x)*follow; y += (py-y)*follow;
@@ -305,7 +319,7 @@ function render(now:number){
     }
   }
 
-  if(gpu?.active)gpu.draw(Math.floor(COUNT*quality),{w,h,cx:baseCx,cy:baseCy,lx,ly,size,yaw:rot,pitch:pitch+(mode==='construction'?0:(y-.5)*.4),dpr:mobileBudget&&preset==='can'?venomResolution:pixelRatio(w,dpr),energy,construction:mode==='construction'?1:0,primary:preset==='car'?carPaint:preset==='can'?canBodyColor:particleColor,carActive:preset==='car'?1:0,carWheel:carWheels,carLight:carLights,carGlow,carExplode:preset==='car'?carExplode:0,carMode:preset==='car'?carMode:0,logoGlow:preset==='can'?logoGlow:0,accent:preset==='can'?logoColor:accentColor,logoSeparation:preset==='can'?logoSeparation:0,gpuMotion:resident?1:0,progress:build,replay:replaying?1:0,time:t,burst,act:scene,prevAct:prevScene,blend:blendEase,regen,pointScale:mobileBudget?(preset==='can'?.95/venomResolution:.78):1,px:x,py:y,dx:dragX,dy:dragY,dt:dt*.001,touch:hold&&touchingMatter,force:forceIds.indexOf(state.force),intensity:state.intensity,memory:state.behavior==='free'?0:state.behavior==='unstable'?.25:1,impulse});
+  if(gpu?.active)gpu.draw(Math.floor(COUNT*quality),{w,h,cx:baseCx,cy:baseCy,lx,ly,size,yaw:rot,pitch:pitch+(mode==='construction'?0:(y-.5)*.4),dpr:mobileBudget&&preset==='can'?venomResolution:pixelRatio(w,dpr),energy,construction:mode==='construction'?1:0,primary:preset==='car'?carPaint:preset==='can'?canBodyColor:particleColor,carActive:preset==='car'?1:0,carWheel:carWheels,carLight:carLights,carGlow,carExplode:preset==='car'?carExplode:0,carMode:preset==='car'?carMode:0,logoGlow:preset==='can'?logoGlow:0,accent:preset==='can'?logoColor:accentColor,logoSeparation:preset==='can'?logoSeparation:0,gpuMotion:resident?1:0,progress:build,replay:replaying?1:0,time:t,burst,act:scene,prevAct:prevScene,blend:blendEase,regen,pointScale:mobileBudget?(preset==='can'?.95/venomResolution:.78):1,px:x,py:y,dx:dragX,dy:dragY,dt:dt*.001,touch:hold&&touchingMatter,force:forceIds.indexOf(state.force),intensity:state.intensity,memory:state.behavior==='free'?0:state.behavior==='unstable'?.25:1,impulse,physicsEnabled,profile:profiling});
  impulse=0;
   if(!useGpu){ctx.globalAlpha=1;ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.64;ctx.imageSmoothingEnabled=true;ctx.drawImage(layer,0,0,w,h);ctx.restore();}
   if(!reduced&&!useGpu){
@@ -330,6 +344,7 @@ function render(now:number){
   fieldAudio.update(scene,energy,burst,x);
 
   const decay=Math.exp(-dt*.009);dragX*=decay;dragY*=decay;
+  if(profiling){const sample:PerfSample={frame:raw,cpu:performance.now()-frameStarted,physics:gpu?.metrics.physicsCpu??0,submit:gpu?.metrics.renderCpu??0,gpu:gpu?.metrics.gpuMs??null};if(benchStart){const elapsed=now-benchStart;if(elapsed%4000>500)benchSamples[elapsed<4000?0:1].push(sample);}if(now-perfUpdate>300){perfUpdate=now;perfReadout.textContent=[(1000/Math.max(1,frameAvg)).toFixed(1)+' FPS',raw.toFixed(1)+' ms / quadro','CPU '+sample.cpu.toFixed(2)+' ms','Física CPU '+sample.physics.toFixed(2)+' ms','Render CPU '+sample.submit.toFixed(2)+' ms','GPU '+(sample.gpu===null?'indisponível':sample.gpu.toFixed(2)+' ms'),Math.floor(COUNT*quality)+' partículas',gpu?.active?'WebGL2':'Canvas2D',benchStart?(physicsEnabled?'A / Física ON':'B / Física OFF'):''].join('\n');}}
   requestAnimationFrame(render);
 }
 changeMode('construction');
