@@ -1,0 +1,46 @@
+import React from 'react';
+export function Field(){return (<main>
+  <canvas id="art" aria-label="Interactive matter study. Move the pointer to guide light, hold to accumulate force, release to trigger a burst, and use pinch or the mouse wheel to change scale."></canvas>
+  <div className="ambient" id="ambient"></div>
+  <div className="pulse" id="pulse"></div>
+  
+  <div className="cross" id="cross"></div>
+  <header className="top">
+    <div className="brand"><img className="kata-mark" src="/branding/fragment.svg" alt=""><span>KATA</span></div>
+    <div className="utility">
+      <button className="toggle" id="langToggle" aria-label="Change language">PT / EN</button><button className="toggle" id="colorToggle" aria-expanded="false" aria-controls="colors">Color</button><button className="toggle" id="audioToggle" aria-pressed="false">Audio Off</button>
+      
+    </div>
+  </header>
+
+  <aside id="library" className="library" hidden={true} aria-label="Preset library"><div className="libhead"><span id="libTitle">MATTER ARCHIVE / 01</span><button id="closeLibrary" aria-label="Close">×</button></div><div id="presetList"></div><button id="rebuild" className="rebuild">↻ Rebuild sculpture</button></aside>
+  <nav hidden={true} className="modes" aria-label="Mode"><button id="actsMode" aria-pressed="true">Acts</button><button id="constructionMode" aria-pressed="false">Constructions</button></nav>
+  <section id="construction" hidden={true}><div id="constructionLabel"></div><div className="selector"><button id="prevShape" aria-label="Previous">‹</button><h2 id="shapeName"></h2><button id="nextShape" aria-label="Next">›</button></div><div id="shapeCount"></div><div className="assembly"><i id="assemblyFill"></i></div><div className="actions"><button id="replay">Rebuild</button><button id="presetToggle" aria-expanded="false" aria-controls="library">Library</button></div></section>
+  <aside id="colors" hidden={true}><button id="closeColors" aria-label="Close">×</button><label id="colorLabel" for="hue">Color</label><div id="wheel" role="presentation"><i id="wheelDot"></i></div><input id="hue" type="range" min="0" max="359" value="8" aria-label="Hue"><label id="strengthLabel" for="strength">Intensity</label><input id="strength" type="range" min="0" max="100" value="85"><button id="resetColor">Original</button></aside>
+  <section className="copy" id="copy">
+    <div className="kicker" id="kicker">01 / The unseen</div>
+    <h1 id="heading">Absence.</h1>
+    <p id="description">There is a hidden={true} form in the dark. Move the light and let the matter reveal itself.</p>
+  </section>
+
+  <footer className="foot">
+    <nav className="chapters" aria-label="Acts">
+      <button className="chapter" aria-current="true" data-scene="0"><small>01</small><span>Absence</span></button>
+      <button className="chapter" aria-current="false" data-scene="1"><small>02</small><span>Discovery</span></button>
+      <button className="chapter" aria-current="false" data-scene="2"><small>03</small><span>Gravity</span></button>
+      <button className="chapter" aria-current="false" data-scene="3"><small>04</small><span>Resonance</span></button>
+      <button className="chapter" aria-current="false" data-scene="4"><small>05</small><span>Rebirth</span></button>
+    </nav>
+    <div className="right">
+      <div className="hint" id="hint">Move to reveal<br>Hold to charge<br>Release to burst</div>
+      <button className="next" id="next">Next act <span aria-hidden="true">↗</span></button>
+    </div>
+  </footer>
+
+  <aside className="status">
+    <div className="stat"><span className="stat-label">Energy</span><span className="stat-value" id="energyLabel">00</span></div>
+    <div className="stat"><span className="stat-label">Scale</span><span className="stat-value" id="scaleLabel">1.00</span></div>
+  </aside>
+  <div className="sr" aria-live="polite" id="live"></div>
+<a href="https://github.com/drcollect/collect-cars" target="_blank" rel="noopener noreferrer" style={{position:"absolute",right:24,bottom:5,zIndex:10,color:"#aaa",font:"9px monospace"}}>Hypercar: Collect Cars · CC BY 4.0</a>
+</main>);}
