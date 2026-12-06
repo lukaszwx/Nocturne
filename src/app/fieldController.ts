@@ -25,7 +25,7 @@ import {FieldAudio} from '../audio/FieldAudio';
 import {useExperience} from '../store/experience';
 import {geometryPoint} from "../engine/geometry.ts";
 import {createGpu} from "../engine/gpu.ts";
-let hypercarReady=false,hypercarLoading=false;
+let hypercarReady=false,hypercarLoading=false,requestedShape:Shape='sphere';
 import {dragDelta,smoothPitch,pixelRatio} from "../../engine/input.ts";
 
 const canvas = element<HTMLCanvasElement>('art');
@@ -127,7 +127,7 @@ let refreshLanguage= function(){
  document.querySelectorAll<HTMLElement>('.preset').forEach(el=>el.querySelector('span')!.textContent=names[el.dataset.preset as Preset][language==='pt'?1:0]);
 }
 function choosePreset(id:Preset){previousPreset=preset;preset=id;build=reduced?1:0;burst=.15;captureAssembly();document.querySelectorAll<HTMLElement>('.preset').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.preset===id)));rebuild.disabled=id==='none';}
-shapeIds.forEach((id,i)=>{const b=document.createElement('button');b.className='preset';b.dataset.preset=id;b.setAttribute('aria-pressed',String(id===preset));const n=document.createElement('i');n.textContent=String(i).padStart(2,'0');const label=document.createElement('span');b.append(n,label);b.onclick=()=>{selectShape(id);openLibrary(false)};const preview=document.createElement('canvas');preview.width=152;preview.height=96;b.prepend(preview);const pc=context2d(preview);pc.fillStyle='#eae5db';for(let j=0;j<450;j++){const q=presetPoint(id,pts[j],0);pc.globalAlpha=.2+pts[j].v*.7;pc.fillRect(76+(q[0]+q[2]*.28)*35,48+(q[1]+q[2]*.12)*35,1.5,1.5)}query('#presetList').append(b)});
+shapeIds.forEach((id,i)=>{const b=document.createElement('button');b.className='preset';b.dataset.preset=id;b.setAttribute('aria-pressed',String(id===preset));const n=document.createElement('i');n.textContent=String(i).padStart(2,'0');const label=document.createElement('span');b.append(n,label);b.onclick=()=>{selectShape(id);openLibrary(false)};const preview=document.createElement('canvas');preview.width=152;preview.height=96;b.prepend(preview);const pc=context2d(preview);pc.fillStyle='#eae5db';for(let j=0;id!=='car'&&j<450;j++){const q=presetPoint(id,pts[j],0);pc.globalAlpha=.2+pts[j].v*.7;pc.fillRect(76+(q[0]+q[2]*.28)*35,48+(q[1]+q[2]*.12)*35,1.5,1.5)}query('#presetList').append(b)});
 function openLibrary(open:boolean){library.hidden=!open;presetToggle.setAttribute('aria-expanded',String(open));if(!open)presetToggle.focus()}
 presetToggle.onclick=()=>openLibrary(library.hidden);query('#closeLibrary').onclick=()=>openLibrary(false);window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!library.hidden)openLibrary(false)});
 rebuild.onclick=()=>{captureAssembly(true);build=reduced?1:0;openLibrary(false)};rebuild.disabled=true;
@@ -135,10 +135,10 @@ query('#langToggle').onclick=()=>{language=language==='pt'?'en':'pt';useExperien
 const baseRefresh=refreshLanguage;
 refreshLanguage=function(){baseRefresh();query('#actsMode').textContent=tr('Acts','Atos');query('#constructionMode').textContent=tr('Constructions','Construções');query('#libTitle').textContent=tr('SHAPES','FORMAS');query('#replay').textContent=tr('Restore','Restaurar');query('#colorToggle').textContent=tr('Color','Cor');query('#colorLabel').textContent=tr('Hue','Matiz');query('#strengthLabel').textContent=tr('Intensity','Intensidade');query('#resetColor').textContent=tr('Original','Original');updateConstruction()};
 function updateConstruction(){const id=preset==='none'?lastShape:preset;query('#shapeName').textContent=names[id][language==='pt'?1:0];query('#shapeCount').textContent=String(shapeIds.indexOf(id)+1).padStart(2,'0')+' / '+String(shapeIds.length).padStart(2,'0');query('#constructionLabel').textContent=tr('SHAPE','FORMA')}
-function selectShape(id:Shape){useExperience.setState({shape:id});lastShape=id;choosePreset(id);updateConstruction();if(id==='car')ensureHypercar()}
+function selectShape(id:Shape){requestedShape=id;if(id==='car'&&!hypercarReady){query('#shapeName').textContent=tr('Loading Hypercar…','Carregando Hypercar…');query('#live').textContent=tr('Loading model','Carregando modelo');void ensureHypercar();return;}useExperience.setState({shape:id});lastShape=id;choosePreset(id);updateConstruction();}
 function changeMode(m:Mode){mode=m;query('#construction').hidden=m!=='construction';copy.hidden=m==='construction';query('.foot').hidden=m==='construction';query('#actsMode').setAttribute('aria-pressed',String(m==='acts'));query('#constructionMode').setAttribute('aria-pressed',String(m==='construction'));library.hidden=true;if(m==='construction')selectShape(lastShape);else choosePreset('none')}
 query('#actsMode').onclick=()=>changeMode('acts');query('#constructionMode').onclick=()=>changeMode('construction');
-function stepShape(n:number){selectShape(shapeIds[(shapeIds.indexOf(lastShape)+n+shapeIds.length)%shapeIds.length])}
+function stepShape(n:number){selectShape(shapeIds[(shapeIds.indexOf(requestedShape)+n+shapeIds.length)%shapeIds.length])}
 query('#prevShape').onclick=()=>stepShape(-1);query('#nextShape').onclick=()=>stepShape(1);query('#replay').onclick=()=>{captureAssembly(true);build=reduced?1:0};
 let swipeStart=0;const selector=query('.selector');selector.addEventListener('touchstart',e=>swipeStart=e.changedTouches[0].clientX,{passive:true});selector.addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-swipeStart;if(Math.abs(d)>45)stepShape(d<0?1:-1)},{passive:true});
 const colors=query('#colors'),wheel=query('#wheel'),hueInput=query<HTMLInputElement>('#hue'),strength=query<HTMLInputElement>('#strength');
@@ -170,7 +170,7 @@ audioToggle.addEventListener('click',async()=>{try{const audioOn=await fieldAudi
 function sceneShape(s:number,a:number,b:number,r:number,u:number,m:number,t:number):Point3{return proceduralScene(s,a,b,r,u,m,t,energy,burst)}
 function presetPoint(id:Preset,p:Fragment,t:number):Point3{if(id==='car'&&p.car)return p.car.position;return geometryPoint(id,p,t,()=>sceneShape(scene,p.a,p.b,p.r,p.u,p.m,t))}
 let replaying=false,gpuShape:Preset|null=null,gpuReplay=false,gpuStart=1;
-async function ensureHypercar(){if(hypercarReady||hypercarLoading)return;hypercarLoading=true;try{const {loadHypercar}=await import('../engine/hypercar.ts');const points=await loadHypercar(COUNT);if(preset==='car'){captureAssembly();}for(let i=0;i<COUNT;i++){pts[i].car=points[i];if(preset==='car'){pts[i].stage=points[i].stage;pts[i].target=null}}hypercarReady=true;if(preset==='car'){build=reduced?1:0;gpuShape=null;}const preview=document.querySelector<HTMLCanvasElement>('[data-preset="car"] canvas');if(preview){const pc=context2d(preview);pc.clearRect(0,0,152,96);pc.fillStyle='#eae5db';for(let j=0;j<900;j++){const q=points[j].position;pc.globalAlpha=.35+pts[j].v*.6;pc.fillRect(76+(q[0]+q[2]*.28)*43,48+(q[1]+q[2]*.12)*43,1.4,1.4)}}}catch(e){console.warn('Hypercar model unavailable; procedural fallback retained',e)}finally{hypercarLoading=false}}
+async function ensureHypercar(){if(hypercarReady||hypercarLoading)return;hypercarLoading=true;try{const {loadHypercar}=await import('../engine/hypercar.ts');const points=await loadHypercar(COUNT);for(let i=0;i<COUNT;i++){pts[i].car=points[i];}hypercarReady=true;if(requestedShape==='car'&&mode==='construction')selectShape('car');const preview=document.querySelector<HTMLCanvasElement>('[data-preset="car"] canvas');if(preview){const pc=context2d(preview);pc.clearRect(0,0,152,96);pc.fillStyle='#eae5db';for(let j=0;j<900;j++){const q=points[j].position;pc.globalAlpha=.35+pts[j].v*.6;pc.fillRect(76+(q[0]+q[2]*.28)*43,48+(q[1]+q[2]*.12)*43,1.4,1.4)}}}catch(e){console.warn('Hypercar model unavailable',e);if(requestedShape==='car'){requestedShape=lastShape;updateConstruction();query('#live').textContent=tr('Model unavailable. Try again.','Modelo indisponível. Tente novamente.');query('#shapeName').textContent=tr('Model unavailable','Modelo indisponível');}}finally{hypercarLoading=false}}
 function sampleMotion(p:Fragment,progress:number,replay:boolean):Point3{const dest=p.target||presetPoint(gpuShape??preset,p,0),src=p.origin||dest;return interpolateMotion(src,dest,p,progress,replay)}
 function prepareGpu(){if(!gpu?.active||preset==='none')return;for(let i=0;i<COUNT;i++){const p=pts[i],d=p.target||(p.target=presetPoint(preset,p,0)),o=p.origin||d;gpu.data.set([d[0],d[1],d[2],p.v,preset==='car'&&p.car?p.car.light:p.u>.9?1:0],i*5);gpu.motionData.set([o[0],o[1],o[2],p.arcX,p.arcY,p.arcZ,p.stage],i*7)}gpu.upload(COUNT);gpuShape=preset;gpuReplay=replaying;gpuStart=build;}
 function captureAssembly(scatter=false){for(const p of pts){const q=gpu?.active&&gpuShape?sampleMotion(p,gpuStart,gpuReplay):p.current||presetPoint(previousPreset,p,last*.001);p.origin=[...q];p.target=null;p.arcX=Math.cos(p.a);p.arcY=Math.sin(p.a);p.arcZ=Math.sin(p.b);p.stage=stageFor(p,preset)}replaying=scatter;gpuShape=null;}
@@ -313,3 +313,5 @@ function render(now:number){
 }
 changeMode('construction');
 requestAnimationFrame(render);
+// Warm the actual model after the first frame, without changing the visible shape.
+window.setTimeout(()=>void ensureHypercar(),500);
