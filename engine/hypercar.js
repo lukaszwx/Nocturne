@@ -1,0 +1,32 @@
+// Surface sampling of Collect Cars Hypercar, CC BY 4.0.
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {Vector3,Box3} from 'three';
+const URL='https://raw.githubusercontent.com/drcollect/collect-cars/main/models/full/hypercar.glb';
+export async function loadHypercar(count){
+ const model=await new GLTFLoader().loadAsync(URL);
+ const root=model.scene;root.updateMatrixWorld(true);
+ const bounds=new Box3().setFromObject(root), center=bounds.getCenter(new Vector3()), size=bounds.getSize(new Vector3());
+ const scale=2.85/Math.max(size.z,size.x);const triangles=[],cdf=[];let total=0;
+ const a=new Vector3(),b=new Vector3(),c=new Vector3(),ab=new Vector3(),ac=new Vector3();
+ root.traverse(mesh=>{
+  if(!mesh.isMesh)return;const g=mesh.geometry,pos=g.attributes.position,idx=g.index;if(!pos)return;
+  const name=(mesh.name+' '+(mesh.material?.name||'')).toLowerCase();
+  const wheel=/wheel|tyre|tire|rim|spoke|brake|disc/.test(name),light=/light|led|emissive/.test(name),glass=/glass|canopy|window/.test(name);
+  const stage=light?.9:glass?.65:wheel?.25:.05;
+  for(let j=0;j<(idx?idx.count:pos.count);j+=3){
+   a.fromBufferAttribute(pos,idx?idx.getX(j):j).applyMatrix4(mesh.matrixWorld);
+   b.fromBufferAttribute(pos,idx?idx.getX(j+1):j+1).applyMatrix4(mesh.matrixWorld);
+   c.fromBufferAttribute(pos,idx?idx.getX(j+2):j+2).applyMatrix4(mesh.matrixWorld);
+   const area=ab.subVectors(b,a).cross(ac.subVectors(c,a)).length()*.5;if(area<1e-10)continue;
+   total+=area*(light?4:wheel?1.5:1);cdf.push(total);triangles.push([a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,stage,light?1:0]);
+  }
+ });
+ if(!total)throw Error('Hypercar has no sampleable surfaces');
+ const result=[];let seed=48921;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+ for(let i=0;i<count;i++){const t=rand()*total;let l=0,h=cdf.length-1;while(l<h){const m=(l+h)>>>1;if(cdf[m]<t)l=m+1;else h=m}const q=triangles[l],r=Math.sqrt(rand()),s=rand(),wa=1-r,wb=r*(1-s),wc=r*s;
+  const x=q[0]*wa+q[3]*wb+q[6]*wc,y=q[1]*wa+q[4]*wb+q[7]*wc,z=q[2]*wa+q[5]*wb+q[8]*wc;
+  result.push({position:[(z-center.z)*scale,-(y-center.y)*scale,(x-center.x)*scale],stage:q[9],light:q[10]});
+ }
+ root.traverse(m=>{if(m.isMesh){m.geometry.dispose();for(const mat of Array.isArray(m.material)?m.material:[m.material])mat?.dispose()}});
+ return result;
+}
