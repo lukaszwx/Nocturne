@@ -41,7 +41,20 @@ export async function loadCan(count:number):Promise<CanFragment[]>{
   const logo=Math.abs(p.y)<.85&&!!q.sample?.(q.uv[0].x*a+q.uv[1].x*b+q.uv[2].x*c,q.uv[0].y*a+q.uv[1].y*b+q.uv[2].y*c);
   result.push({position:[p.x,-p.y,p.z],stage:logo?.95:Math.abs(p.y)>.9?.6:.12,logo});
  }
- if(result.filter(p=>p.logo).length<count*.005)console.warn('Can texture did not expose a green logo mask');
+ // A dedicated claw layer remains legible even when the source texture is not green.
+ const marked=result.filter(p=>p.logo);
+ const angle=marked.length>count*.005?Math.atan2(marked.reduce((a,p)=>a+p.position[0],0),marked.reduce((a,p)=>a+p.position[2],0)):0;
+ const ca=Math.cos(angle),sa=Math.sin(angle);
+ for(const p of result){const [x,y,z]=p.position;p.position=[x*ca-z*sa,y,x*sa+z*ca];p.logo=false;}
+ const radius=Math.max(...result.map(p=>Math.hypot(p.position[0],p.position[2])));
+ const clawCount=Math.floor(count*.19);
+ for(let i=0;i<clawCount;i++){
+  const finger=i%3,t=rand(),j=(rand()-.5)*.065;
+  const u=(finger-1)*.23+.09*(1-t)+.035*Math.sin(t*13)+j*(1-t*.55);
+  const y=-.52+t*(finger===1?1.12:.94)+.035*Math.sin(t*19);
+  const a=u/Math.max(.15,radius),rr=radius+.025;
+  result[i* Math.floor(count/clawCount)]={position:[Math.sin(a)*rr,y,Math.cos(a)*rr],stage:.95,logo:true};
+ }
  root.traverse(node=>{if(node instanceof Mesh){node.geometry.dispose();for(const m of Array.isArray(node.material)?node.material:[node.material])m.dispose()}});
  return result;
 }
