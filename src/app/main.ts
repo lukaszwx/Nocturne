@@ -8,7 +8,7 @@ const root = document.getElementById('root');
 if (!root) throw new Error('KATA root missing');
 flushSync(() => createRoot(root).render(createElement(Field)));
 async function boot(): Promise<void> {
-  await import('../../app.js');
+  await import('./fieldController');
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     gsap.from('.brand, .utility, #construction', {opacity:0, y:12, duration:.55, stagger:.08, ease:'power3.out', clearProps:'opacity,transform'});
     for (const id of ['library','colors']) {
