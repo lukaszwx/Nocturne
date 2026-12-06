@@ -5,8 +5,8 @@ export interface Fragment extends FragmentSeed { car?:HypercarFragment;can?:CanF
 export function interpolateMotion(src:Point3,dest:Point3,p:Pick<Fragment,'arcX'|'arcY'|'arcZ'|'stage'>,progress:number,replay:boolean):Point3 {
  const phase=replay?Math.max(0,(progress-.2)/.8):progress;
  const q=Math.max(0,Math.min(1,(phase-p.stage*.18)/.82));
- const e=q*q*(3-2*q);
- const a=Math.sin(Math.PI*e)*.3+(replay?Math.sin(Math.PI*Math.min(1,progress/.2)/2)*(1-e)*1.15:0);
+ const e=q*q*q*(q*(q*6-15)+10);
+ const a=Math.sin(Math.PI*e)*.22+(replay?Math.sin(Math.PI*Math.min(1,progress/.2)/2)*(1-e)*1.15:0);
  return [src[0]+(dest[0]-src[0])*e+p.arcX*a,src[1]+(dest[1]-src[1])*e+p.arcY*a,src[2]+(dest[2]-src[2])*e+p.arcZ*a];
 }
 export function stageFor(p:Fragment,id:string):number {
