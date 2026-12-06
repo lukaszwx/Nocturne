@@ -21,4 +21,4 @@ async function boot(): Promise<void> {
     }
   }
 }
-boot().catch(error => {console.error('KATA startup failed',error);root.textContent='Não foi possível iniciar o KATA. Recarregue a página.';});
+boot().catch(error => {console.error('KATA startup failed',error);location.replace('/error.html');});
