@@ -15,10 +15,12 @@ export function createLivingMatter(gl:WebGL2RenderingContext,count:number,target
   view.yz=mat2(cp,sp,-sp,cp)*view.yz;
   vec2 projected=view.xy*4.5/max(1.3,4.5-view.z);
   vec2 d=pointer-projected;
-  float influence=exp(-dot(d,d)/max(.01,radius*radius))*held;
+  float distance2=dot(d,d);
+  float influence=exp(-distance2/max(.01,radius*radius))*held;
+  float core=1.-smoothstep(0.,radius*1.5,sqrt(distance2));
   vec2 direction=d/max(.06,length(d));
   vec2 tangent=vec2(-direction.y,direction.x);
-  vec2 action=d*9.+drag*32.;
+  vec2 action=d*7.+clamp(drag,vec2(-.12),vec2(.12))*38.;
   if(force>.5&&force<1.5)action=direction*14.;
   else if(force<2.5&&force>1.5)action=-direction*18.;
   else if(force<3.5&&force>2.5)action=-direction*28.;
@@ -27,12 +29,25 @@ export function createLivingMatter(gl:WebGL2RenderingContext,count:number,target
   else if(force<6.5&&force>5.5)action=vec2(0.,12.);
   else if(force>6.5)action=-projected*12.;
   vec3 f=vec3(action*influence*intensity,0.);
+  if(force<.5)f.z=-core*held*intensity*2.4;
   vec3 explosion=normalize(p+vec3(.0001))*impulse*5.5;
   f.yz=mat2(cp,-sp,sp,cp)*f.yz;
   vec3 localForce=vec3(f.x*c+f.z*s,f.y,-f.x*s+f.z*c);
-  vec3 v=(velocity+explosion+(localForce-offset*12.*memory)*dt)*exp(-mix(1.6,4.2,memory)*dt);
-  nextVelocity=clamp(v,vec3(-8.),vec3(8.));
-  nextOffset=clamp(offset+nextVelocity*dt,vec3(-2.5),vec3(2.5));
+  // Damped spring: more resistance as the material stretches.
+  float stretch=dot(offset,offset);
+  float stiffness=memory*(mix(15.,9.,held)+min(12.,stretch*5.));
+  float damping=mix(2.4,7.8,memory);
+  vec3 acceleration=localForce-offset*stiffness;
+  float decay=exp(-damping*dt);
+  vec3 v=(velocity+explosion)*decay+acceleration*((1.-decay)/max(.001,damping));
+  float speed2=dot(v,v);
+  if(speed2>36.)v*=6.*inversesqrt(speed2);
+  vec3 o=offset+v*dt;
+  float extent2=dot(o,o);
+  if(extent2>4.84){vec3 n=o*inversesqrt(extent2);o=n*2.2;v-=n*max(0.,dot(v,n));}
+  if(held<.5&&impulse<.001&&memory>.9&&dot(o,o)<.000004&&dot(v,v)<.000016){o=vec3(0.);v=vec3(0.);}
+  nextVelocity=v;
+  nextOffset=o;
   gl_Position=vec4(0.);
  }`;
  const fs=`#version 300 es
