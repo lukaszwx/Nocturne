@@ -1,3 +1,4 @@
+import {FieldAudio} from './src/audio/FieldAudio';
 import {useExperience} from './src/store/experience';
 import {geometryPoint} from "./src/engine/geometry.ts";
 import {createGpu} from "./src/engine/gpu.ts";
@@ -183,32 +184,8 @@ addEventListener('keydown',e=>{
 }, {passive:false});
 addEventListener('keyup',e=>{ if(e.key===' ') releaseBurst(); });
 
-let audioCtx=null, masterGain=null, oscA=null, oscB=null, noiseNode=null, noiseGain=null, filter=null;
-function ensureAudio(){
-  if(audioCtx) return;
-  audioCtx = new (window.AudioContext||window.webkitAudioContext)();
-  masterGain = audioCtx.createGain(); masterGain.gain.value=0; masterGain.connect(audioCtx.destination);
-  oscA = audioCtx.createOscillator(); oscA.type='sine';
-  oscB = audioCtx.createOscillator(); oscB.type='triangle';
-  filter = audioCtx.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=500;
-  const beatGain = audioCtx.createGain(); beatGain.gain.value=.07;
-  oscA.connect(beatGain); oscB.connect(beatGain); beatGain.connect(filter); filter.connect(masterGain);
-  oscA.start(); oscB.start();
-  const buffer = audioCtx.createBuffer(1, audioCtx.sampleRate*2, audioCtx.sampleRate);
-  const data = buffer.getChannelData(0); for(let i=0;i<data.length;i++) data[i]=(Math.random()*2-1)*.35;
-  noiseNode = audioCtx.createBufferSource(); noiseNode.buffer = buffer; noiseNode.loop=true;
-  noiseGain = audioCtx.createGain(); noiseGain.gain.value=0;
-  noiseNode.connect(noiseGain); noiseGain.connect(filter); noiseNode.start();
-}
-let audioOn=false;
-audioToggle.addEventListener('click', async ()=>{
-  ensureAudio();
-  if(audioCtx.state==='suspended') await audioCtx.resume();
-  audioOn=!audioOn;useExperience.getState().updatePreferences({audio:audioOn});
-  audioToggle.classList.toggle('active',audioOn);
-  audioToggle.setAttribute('aria-pressed',String(audioOn));
-  audioToggle.textContent = audioOn ? tr('Audio On','Som ligado') : tr('Audio Off','Som desligado');
-});
+const fieldAudio=new FieldAudio();
+audioToggle.addEventListener('click',async()=>{try{const audioOn=await fieldAudio.toggle();useExperience.getState().updatePreferences({audio:audioOn});audioToggle.classList.toggle('active',audioOn);audioToggle.setAttribute('aria-pressed',String(audioOn));audioToggle.textContent=audioOn?tr('Audio On','Som ligado'):tr('Audio Off','Som desligado');}catch(e){console.warn('Audio unavailable',e)}});
 
 function sceneShape(s,a,b,r,u,m,t){
   let X=0,Y=0,Z=0;
@@ -387,14 +364,7 @@ function render(now){
   }
   if(now%100<dt){energyLabel.textContent = String(Math.round((energy*55 + burst*45))).padStart(2,'0');scaleLabel.textContent = scale.toFixed(2);}
 
-  if(audioOn && audioCtx && masterGain && oscA && oscB && filter && noiseGain || audioCtx && masterGain && !audioOn && masterGain.gain.value>0.0001){
-    const nowT = audioCtx.currentTime;
-    masterGain.gain.setTargetAtTime(audioOn ? .18 : 0, nowT, .12);
-    oscA.frequency.setTargetAtTime(115 + scene*28 + energy*70 + burst*55, nowT, .08);
-    oscB.frequency.setTargetAtTime(160 + scene*34 + x*120, nowT, .08);
-    filter.frequency.setTargetAtTime(260 + scene*170 + burst*900 + energy*600, nowT, .08);
-    noiseGain.gain.setTargetAtTime(audioOn ? (.004 + burst*.02 + (scene===3?.016:0)) : 0, nowT, .12);
-  }
+  fieldAudio.update(scene,energy,burst,x);
 
   const decay=Math.exp(-dt*.009);dragX*=decay;dragY*=decay;
   requestAnimationFrame(render);
