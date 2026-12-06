@@ -95,7 +95,7 @@ function choosePreset(id){previousPreset=preset;preset=id;build=reduced?1:0;burs
 shapeIds.forEach((id,i)=>{const b=document.createElement('button');b.className='preset';b.dataset.preset=id;b.setAttribute('aria-pressed',String(id==='none'));const n=document.createElement('i');n.textContent=String(i).padStart(2,'0');const label=document.createElement('span');b.append(n,label);b.onclick=()=>{selectShape(id);openLibrary(false)};const preview=document.createElement('canvas');preview.width=152;preview.height=96;b.prepend(preview);const pc=preview.getContext('2d');pc.fillStyle='#eae5db';for(let j=0;j<450;j++){const q=presetPoint(id,pts[j],0);pc.globalAlpha=.2+pts[j].v*.7;pc.fillRect(76+(q[0]+q[2]*.28)*35,48+(q[1]+q[2]*.12)*35,1.5,1.5)}document.querySelector('#presetList').append(b)});
 function openLibrary(open){library.hidden=!open;presetToggle.setAttribute('aria-expanded',String(open));if(!open)presetToggle.focus()}
 presetToggle.onclick=()=>openLibrary(library.hidden);document.querySelector('#closeLibrary').onclick=()=>openLibrary(false);addEventListener('keydown',e=>{if(e.key==='Escape'&&!library.hidden)openLibrary(false)});
-rebuild.onclick=()=>{previousPreset='scatter';build=reduced?1:0};rebuild.disabled=true;
+rebuild.onclick=()=>{captureAssembly(true);build=reduced?1:0;openLibrary(false)};rebuild.disabled=true;
 document.querySelector('#langToggle').onclick=()=>{language=language==='pt'?'en':'pt';try{localStorage.setItem('nocturne-language',language)}catch{}refreshLanguage()};
 const baseRefresh=refreshLanguage;
 refreshLanguage=function(){baseRefresh();document.querySelector('#actsMode').textContent=tr('Acts','Atos');document.querySelector('#constructionMode').textContent=tr('Constructions','Construções');document.querySelector('#libTitle').textContent=tr('CONSTRUCTIONS','CONSTRUÇÕES');document.querySelector('#replay').textContent=tr('Rebuild','Reconstruir');document.querySelector('#colorToggle').textContent=tr('Color','Cor');document.querySelector('#colorLabel').textContent=tr('Hue','Matiz');document.querySelector('#strengthLabel').textContent=tr('Intensity','Intensidade');document.querySelector('#resetColor').textContent=tr('Original','Original');updateConstruction()};
@@ -319,7 +319,7 @@ function render(now){
     const xx = X*co - Z*si;
     const zz = X*si + Z*co;
     const yy = Y + zz*tilt;
-    const per = 3.9/(3.9-zz);
+    const per = 3.9/Math.max(.8,3.9-zz);
     const sx = baseCx + xx*size*per;
     const sy = baseCy + yy*size*per;
 
