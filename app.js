@@ -1,7 +1,11 @@
 import {geometryPoint} from "./geometry.js";
 
 const canvas = document.getElementById('art');
-const ctx = canvas.getContext('2d');
+const ctx = canvas.getContext('2d',{alpha:false,desynchronized:true});
+const layer=document.createElement('canvas'), bloom=layer.getContext('2d');
+const assemblyFill=document.getElementById('assemblyFill');
+let camX=.66,camY=.47,camSize=.38,camScale=1,quality=1,frameAvg=16.7;
+let renderCount=0;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const copy = document.getElementById('copy');
 const kickerEl = document.getElementById('kicker');
@@ -40,7 +44,7 @@ for(let i=0;i<COUNT;i++){
 }
 function resize(){
   w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio||1,1.75);
-  canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);layer.width=Math.max(1,Math.round(w*.35));layer.height=Math.max(1,Math.round(h*.35));
 }
 addEventListener('resize',resize,{passive:true});resize();
 
@@ -237,10 +241,11 @@ function sceneShape(s,a,b,r,u,m,t){
 }
 
 function presetPoint(id,p,t){return geometryPoint(id,p,t,()=>sceneShape(scene,p.a,p.b,p.r,p.u,p.m,t))}
-function captureAssembly(scatter=false){for(const p of pts){const q=p.current||presetPoint(previousPreset,p,0);p.origin=scatter?[q[0]*2.4+Math.sin(p.a)*.8,q[1]*2.4,q[2]*2.4]:q.slice();p.target=null}}
+let replaying=false;
+function captureAssembly(scatter=false){replaying=scatter;for(const p of pts){const q=p.current||presetPoint(previousPreset,p,0);p.origin=q.slice();p.target=null;p.arcX=Math.cos(p.a);p.arcY=Math.sin(p.a);p.arcZ=Math.sin(p.b);p.stage=preset==='can'?(1-p.u):preset==='pyramid' ? p.u : preset==='car'?(p.v<.32?.3:p.v>.6?.05:.65):p.m}}
 function render(now){
-  const dt=Math.min(65, now-last || 16); last=now;
-  const t=reduced?0:now*.001;build=Math.min(1,build+dt*.00039);document.querySelector('#assemblyFill').style.transform='scaleX('+build+')';
+  const raw=now-last||16;const dt=Math.min(65,raw);last=now;frameAvg+=(Math.min(raw,100)-frameAvg)*.035;if(!reduced&&++renderCount%45===0){if(frameAvg>26)quality=Math.max(.52,quality-.08);else if(frameAvg<18)quality=Math.min(1,quality+.025)}
+  const t=reduced?0:now*.001;build=Math.min(1,build+dt*.00052);if(mode==='construction')assemblyFill.style.transform='scaleX('+build+')';
   const follow=1-Math.exp(-dt*.009);
   x += (px-x)*follow; y += (py-y)*follow;
   const moving = Math.abs(px-x)+Math.abs(py-y)+Math.abs(dragX)+Math.abs(dragY);
@@ -254,20 +259,20 @@ function render(now){
   pulseAlpha *= Math.exp(-dt*.008);
   blend = Math.min(1, blend + dt*.0012); const blendEase = blend*blend*(3-2*blend);
 
-  ctx.fillStyle='#060606'; ctx.fillRect(0,0,w,h);
+  ctx.globalAlpha=1;ctx.fillStyle='#060606';ctx.fillRect(0,0,w,h);bloom.clearRect(0,0,layer.width,layer.height);
 
   const lx=x*w, ly=y*h;
-  ambient.style.setProperty('--lx', `${(x*100).toFixed(2)}%`);
-  ambient.style.setProperty('--ly', `${(y*100).toFixed(2)}%`);
+  if(now%65<dt){ambient.style.setProperty('--lx', `${(x*100).toFixed(2)}%`);ambient.style.setProperty('--ly', `${(y*100).toFixed(2)}%`);}
   const glow=ctx.createRadialGradient(lx,ly,0,lx,ly,Math.max(w,h)*(.52+energy*.18));
   glow.addColorStop(0, `rgba(255,90,60,${.13+energy*.11+burst*.12})`);
   glow.addColorStop(.18, `rgba(255,220,196,${.06+energy*.05})`);
   glow.addColorStop(1,'rgba(0,0,0,0)');
   ctx.fillStyle=glow; ctx.fillRect(0,0,w,h);
 
-  const baseCx = mode==='construction'?w*.5:w*(w<760?.58:.66), baseCy = mode==='construction'?h*.36:h*(w<760?.39:.47);
-  const sceneScale = [1.02, .94, 1.14, 1.05, 1.18][scene];
-  const size = Math.min(w*.33,h*(mode==='construction'?.23:.38))*sceneScale*scale;
+  const cameraEase=reduced?1:1-Math.exp(-dt*.0055);camX+=((mode==='construction'?.5:w<760?.58:.66)-camX)*cameraEase;camY+=((mode==='construction'?.36:w<760?.39:.47)-camY)*cameraEase;camSize+=((mode==='construction'?.26:.38)-camSize)*cameraEase;camScale+=(scale-camScale)*cameraEase;
+  const baseCx=w*camX,baseCy=h*camY;
+  const sceneScale=mode==='construction'?1:[1.02,.94,1.14,1.05,1.18][scene];
+  const size=Math.min(w*.35,h*camSize)*sceneScale*camScale;
   const rot = t*.12 + (x-.5)*.9 + burst*.18 + (preset==="car"?.35:0);
   const co=Math.cos(rot), si=Math.sin(rot);
   const tilt=(y-.5)*.62;
@@ -281,8 +286,9 @@ function render(now){
     }
   }
 
-  for(let i=0;i<COUNT;i++){
-    const p=pts[i];
+  const stride=1/quality;const bx=layer.width/w,by=layer.height/h;
+  for(let k=0;k<COUNT*quality;k++){
+    const i=Math.floor(k*stride);const p=pts[i];
     let cur=preset==='none'?sceneShape(scene,p.a,p.b,p.r,p.u,p.m,t):null;
     if(blend<1&&cur){
       const prev=sceneShape(prevScene,p.a,p.b,p.r,p.u,p.m,t);
@@ -290,7 +296,7 @@ function render(now){
     }
     if(preset!=='none'||build<1){
       const dest=preset==='none'?presetPoint(preset,p,t):(p.target||(p.target=presetPoint(preset,p,0)));
-      if(build<1){const src=p.origin||dest;const order=preset==='can'?(1-p.u):preset==='car'?(p.v<.32?.3:p.v>.6?.05:.65):p.m;const q=Math.max(0,Math.min(1,(build-order*.28)/.72));const e=q*q*q*(10+q*(-15+6*q));const arc=Math.sin(Math.PI*e)*.48;cur=[src[0]+(dest[0]-src[0])*e+Math.cos(p.a+e*3)*arc,src[1]+(dest[1]-src[1])*e+Math.sin(p.a+e*3)*arc,src[2]+(dest[2]-src[2])*e+Math.sin(p.b)*arc]}else cur=dest;
+      if(build<1){const src=p.origin||dest;const phase=replaying?Math.max(0,(build-.2)/.8):build;const q=Math.max(0,Math.min(1,(phase-(p.stage||0)*.18)/.82));const e=q*q*q*(10+q*(-15+6*q));const arc=Math.sin(Math.PI*e)*.30;const scatter=replaying?Math.sin(Math.PI*Math.min(1,build/.2)/2)*(1-e)*1.15:0;cur=[src[0]+(dest[0]-src[0])*e+p.arcX*(arc+scatter),src[1]+(dest[1]-src[1])*e+p.arcY*(arc+scatter),src[2]+(dest[2]-src[2])*e+p.arcZ*(arc+scatter)]}else cur=dest;
     }
     p.current=cur;let [X,Y,Z]=cur;
 
@@ -325,16 +331,18 @@ function render(now){
 
     const dist = Math.hypot(sx-lx, sy-ly)/size;
     let spot = Math.exp(-(dist*dist)/(0.28 + energy*.62 + burst*.18));
-    const depth = .3 + .72*(zz+1.75)/3.7;
+    const depth = Math.max(.12,Math.min(1,.45+.55*(zz+1.3)/2.6));
     let light = (.05 + spot*.98)*depth;
     if(scene===0) light *= .8;
     if(scene===4) light *= 1 + burst*.35 + regen*.16;
 
     const red = scene===4 ? (p.u>.7 || burst>.2) : (scene===2 ? p.u>.92 : (scene===3 ? p.v>.95 : p.u>.975 || (energy>.55 && p.v>.66)));
-    const alpha = Math.max(0,Math.min(.95, light*(.3+p.v*.9) + burst*.08+(preset!=="none"?.12:0)));
-    const side = (.45+p.v*1.55)*per*(1+turbulence*.35);
-    ctx.globalAlpha=Math.round(alpha*24)/24;ctx.fillStyle=red?accentColor:particleColor;
-    ctx.fillRect(sx, sy, side, side);
+    const rim=Math.pow(Math.max(0,1-Math.abs(zz)*.75),3)*.18;
+    const alpha=Math.max(0,Math.min(1,light*(.42+p.v*.68)+burst*.08+(preset!=='none'?.16+rim:0)));
+    const side=Math.max(.45,Math.min(3.2,(.55+p.v*1.15)*per*(1+turbulence*.18)));
+    ctx.globalAlpha=Math.round(alpha*32)/32;ctx.fillStyle=red?accentColor:particleColor;
+    ctx.fillRect(sx-side*.5,sy-side*.5,side,side);
+    if(p.v>.88){bloom.globalAlpha=alpha*.44;bloom.fillStyle=red?accentColor:particleColor;bloom.fillRect(sx*bx-1,sy*by-1,2.3,2.3);}
 
     ctx.globalAlpha=1;
     if((scene===1||scene===4) && (p.u>.985 || (burst>.25 && p.v>.98))){
@@ -343,6 +351,7 @@ function render(now){
     }
   }
 
+  ctx.globalAlpha=1;ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.64;ctx.imageSmoothingEnabled=true;ctx.drawImage(layer,0,0,w,h);ctx.restore();
   if(!reduced){
     ctx.strokeStyle=`rgba(255,100,72,${.18+energy*.22})`;
     ctx.lineWidth=.75;
@@ -370,7 +379,7 @@ function render(now){
     noiseGain.gain.setTargetAtTime(audioOn ? (.004 + burst*.02 + (scene===3?.016:0)) : 0, nowT, .12);
   }
 
-  dragX*=.86; dragY*=.86;
+  const decay=Math.exp(-dt*.009);dragX*=decay;dragY*=decay;
   requestAnimationFrame(render);
 }
 requestAnimationFrame(render);
