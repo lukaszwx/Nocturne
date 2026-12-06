@@ -28,7 +28,7 @@ let px=.68,py=.45,x=px,y=py,dragX=0,dragY=0;
 let hold=false,energy=0,burst=0,scale=1,pulseAlpha=0,idle=0;
 let wheelAccum=0,turbulence=0,regen=0,pinchStart=0;
 let pointers = new Map();
-const COUNT = innerWidth < 700 ? 7200 : 12500;
+const COUNT = innerWidth < 700 ? 12000 : 24000;
 const pts=[];
 const gpu=createGpu(canvas,COUNT);
 let yaw=0,pitch=0,yawVelocity=0,pitchVelocity=0;
@@ -47,7 +47,7 @@ for(let i=0;i<COUNT;i++){
 }
 function resize(){
   w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio||1,1.75);
-  canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);layer.width=Math.max(1,Math.round(w*.35));layer.height=Math.max(1,Math.round(h*.35));if(gpu)gpu.resize(w,h,Math.min(dpr,1.5));
+  canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);layer.width=Math.max(1,Math.round(w*.35));layer.height=Math.max(1,Math.round(h*.35));if(gpu)gpu.resize(w,h,Math.min(dpr,innerWidth<760?1.15:1.5));
 }
 addEventListener('resize',resize,{passive:true});resize();
 
@@ -244,10 +244,12 @@ function sceneShape(s,a,b,r,u,m,t){
 }
 
 function presetPoint(id,p,t){return geometryPoint(id,p,t,()=>sceneShape(scene,p.a,p.b,p.r,p.u,p.m,t))}
-let replaying=false;
-function captureAssembly(scatter=false){replaying=scatter;for(const p of pts){const q=p.current||presetPoint(previousPreset,p,0);p.origin=q.slice();p.target=null;p.arcX=Math.cos(p.a);p.arcY=Math.sin(p.a);p.arcZ=Math.sin(p.b);p.stage=preset==='can'?(1-p.u):preset==='pyramid' ? p.u : preset==='car'?(p.v<.32?.3:p.v>.6?.05:.65):p.m}}
+let replaying=false,gpuShape=null,gpuReplay=false,gpuStart=1;
+function sampleMotion(p,progress,replay){const dest=p.target||presetPoint(gpuShape,p,0),src=p.origin||dest;const phase=replay?Math.max(0,(progress-.2)/.8):progress;const q=Math.max(0,Math.min(1,(phase-(p.stage||0)*.18)/.82));const e=q*q*(3-2*q),a=Math.sin(Math.PI*e)*.3+(replay?Math.sin(Math.PI*Math.min(1,progress/.2)/2)*(1-e)*1.15:0);return [src[0]+(dest[0]-src[0])*e+p.arcX*a,src[1]+(dest[1]-src[1])*e+p.arcY*a,src[2]+(dest[2]-src[2])*e+p.arcZ*a]}
+function prepareGpu(){if(!gpu?.active||preset==='none')return;for(let i=0;i<COUNT;i++){const p=pts[i],d=p.target||(p.target=presetPoint(preset,p,0)),o=p.origin||d;gpu.data.set([d[0],d[1],d[2],p.v,p.u>.9?1:0],i*5);gpu.motionData.set([o[0],o[1],o[2],p.arcX,p.arcY,p.arcZ,p.stage],i*7)}gpu.upload(COUNT);gpuShape=preset;gpuReplay=replaying;gpuStart=build;}
+function captureAssembly(scatter=false){for(const p of pts){const q=gpu?.active&&gpuShape?sampleMotion(p,gpuStart,gpuReplay):p.current||presetPoint(previousPreset,p,0);p.origin=q.slice();p.target=null;p.arcX=Math.cos(p.a);p.arcY=Math.sin(p.a);p.arcZ=Math.sin(p.b);p.stage=preset==='can'?(1-p.u):preset==='pyramid' ? p.u : preset==='car'?(p.v<.32?.3:p.v>.6?.05:.65):p.m}replaying=scatter;gpuShape=null;}
 function render(now){
-  const raw=now-last||16;const dt=Math.min(65,raw);last=now;frameAvg+=(Math.min(raw,100)-frameAvg)*.035;if(!reduced&&++renderCount%45===0){if(frameAvg>26)quality=Math.max(.52,quality-.08);else if(frameAvg<18)quality=Math.min(1,quality+.025)}
+  const raw=now-last||16;const dt=Math.min(65,raw);last=now;frameAvg+=(Math.min(raw,100)-frameAvg)*.035;if(!reduced&&++renderCount%30===0){if(frameAvg>26)quality=Math.max(.25,quality-.12);else if(frameAvg<18)quality=Math.min(1,quality+.025)}
   const t=reduced?0:now*.001;build=Math.min(1,build+dt*.00135);if(mode==='construction')assemblyFill.style.transform='scaleX('+build+')';
   const follow=1-Math.exp(-dt*.035);
   x += (px-x)*follow; y += (py-y)*follow;
@@ -276,7 +278,7 @@ function render(now){
   const baseCx=w*camX,baseCy=h*camY;
   const sceneScale=mode==='construction'?1:[1.02,.94,1.14,1.05,1.18][scene];
   const size=Math.min(w*.35,h*camSize)*sceneScale*camScale;
-  const rot = t*.46 + (x-.5)*1.5 + burst*.18 + yaw + (preset==="car"?.35:0);
+  const rot = (mode==='construction'?0:t*.46) + (mode==='construction'?0:(x-.5)*1.5) + burst*.18 + yaw + (preset==="car"?.35:0);
   const co=Math.cos(rot), si=Math.sin(rot);
   const tilt=(y-.5)*.62;
 
@@ -290,9 +292,9 @@ function render(now){
   }
 
   if(!hold&&!reduced){yaw+=yawVelocity*dt/16;pitch=Math.max(-1.15,Math.min(1.15,pitch+pitchVelocity*dt/16));yawVelocity*=Math.exp(-dt*.012);pitchVelocity*=Math.exp(-dt*.012)}
-  const useGpu=!!gpu?.active;let gpuCount=0;
+  const useGpu=!!gpu?.active;const resident=useGpu&&preset!=='none';if(resident&&gpuShape!==preset)prepareGpu();if(resident)gpuStart=build;let gpuCount=0;
   const stride=1/quality;const bx=layer.width/w,by=layer.height/h;
-  for(let k=0;k<COUNT*quality;k++){
+  for(let k=0;!resident&&k<COUNT*quality;k++){
     const i=Math.floor(k*stride);const p=pts[i];
     let cur=preset==='none'?sceneShape(scene,p.a,p.b,p.r,p.u,p.m,t):null;
     if(blend<1&&cur){
@@ -357,7 +359,7 @@ function render(now){
     }
   }
 
-  if(useGpu)gpu.draw(gpuCount,{w,h,cx:baseCx,cy:baseCy,lx,ly,size,yaw:rot,pitch:pitch+(y-.5)*.4,dpr:Math.min(dpr,1.5),energy,construction:mode==='construction'?1:0,primary:particleColor,accent:accentColor});
+  if(useGpu)gpu.draw(resident?Math.floor(COUNT*quality):gpuCount,{w,h,cx:baseCx,cy:baseCy,lx,ly,size,yaw:rot,pitch:pitch+(mode==='construction'?0:(y-.5)*.4),dpr:Math.min(dpr,innerWidth<760?1.15:1.5),energy,construction:mode==='construction'?1:0,primary:particleColor,accent:accentColor,gpuMotion:resident?1:0,progress:build,replay:replaying?1:0,time:t,burst});
   if(!useGpu){ctx.globalAlpha=1;ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.64;ctx.imageSmoothingEnabled=true;ctx.drawImage(layer,0,0,w,h);ctx.restore();}
   if(!reduced&&!useGpu){
     ctx.strokeStyle=`rgba(255,100,72,${.18+energy*.22})`;
@@ -367,17 +369,18 @@ function render(now){
 
   cross.style.transform=`translate(${lx-w/2-8}px,${ly-h/2-8}px)`;
   pulse.style.opacity = pulseAlpha.toFixed(3);
-  pulse.style.background = `radial-gradient(circle at ${x*100}% ${y*100}%, rgba(255,91,64,${(.18+pulseAlpha*.35).toFixed(3)}), rgba(255,91,64,0) 42%)`;
+  if(!resident) pulse.style.background = `radial-gradient(circle at ${x*100}% ${y*100}%, rgba(255,91,64,${(.18+pulseAlpha*.35).toFixed(3)}), rgba(255,91,64,0) 42%)`;
 
-  const proximity = 1 - Math.min(1, Math.hypot(x-.22, y-.78)*1.05);
+  if(!resident){const proximity = 1 - Math.min(1, Math.hypot(x-.22, y-.78)*1.05);
   headingEl.style.transform = `translate3d(${(x-.5)*18}px, ${(y-.5)*10}px,0) scale(${1 + proximity*.015 + energy*.01})`;
   headingEl.style.textShadow = `0 0 ${8 + proximity*24}px rgba(255,110,82,${.08 + proximity*.16})`;
   descEl.style.transform = `translate3d(${(x-.5)*7}px, ${(y-.5)*5}px,0)`;
   kickerEl.style.transform = `translate3d(${(x-.5)*10}px,0,0)`;
 
+  }
   if(now%100<dt){energyLabel.textContent = String(Math.round((energy*55 + burst*45))).padStart(2,'0');scaleLabel.textContent = scale.toFixed(2);}
 
-  if(audioCtx && masterGain && oscA && oscB && filter && noiseGain){
+  if(audioOn && audioCtx && masterGain && oscA && oscB && filter && noiseGain || audioCtx && masterGain && !audioOn && masterGain.gain.value>0.0001){
     const nowT = audioCtx.currentTime;
     masterGain.gain.setTargetAtTime(audioOn ? .18 : 0, nowT, .12);
     oscA.frequency.setTargetAtTime(115 + scene*28 + energy*70 + burst*55, nowT, .08);
