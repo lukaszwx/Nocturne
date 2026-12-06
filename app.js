@@ -46,7 +46,7 @@ for(let i=0;i<COUNT;i++){
     bias:rand()*2-1
   });
 }
-if(gpu?.active)gpu.seed(pts);
+if(gpu?.active){gpu.seed(pts);document.querySelector('main').classList.add('gpu-active');}
 function resize(){
   w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio||1,1.75);
   canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);layer.width=Math.max(1,Math.round(w*.35));layer.height=Math.max(1,Math.round(h*.35));if(gpu)gpu.resize(w,h,pixelRatio(w,dpr));
@@ -253,7 +253,7 @@ function captureAssembly(scatter=false){for(const p of pts){const q=gpu?.active&
 function useGpuSafe(){return !!gpu?.active}
 function render(now){
   const raw=now-last||16;const dt=Math.min(65,raw);last=now;frameAvg+=(Math.min(raw,100)-frameAvg)*.035;if(!reduced&&++renderCount%30===0){if(frameAvg>26)quality=Math.max(.25,quality-.12);else if(frameAvg<18)quality=Math.min(1,quality+.025)}
-  const t=reduced?0:now*.001;build=Math.min(1,build+dt*.00135);if(mode==='construction'&&build<1)assemblyFill.style.transform='scaleX('+build+')';
+  const t=reduced?0:now*.001;build=Math.min(1,build+dt*.00135);if(mode==='construction')assemblyFill.style.transform='scaleX('+build+')';
   const follow=1-Math.exp(-dt*.035);
   x += (px-x)*follow; y += (py-y)*follow;
   const moving = Math.abs(px-x)+Math.abs(py-y)+Math.abs(dragX)+Math.abs(dragY);
@@ -295,7 +295,7 @@ function render(now){
   }
 
   if(!hold&&!reduced){yaw+=yawVelocity*dt/16;pitch=Math.max(-1.15,Math.min(1.15,pitch+pitchVelocity*dt/16));yawVelocity*=Math.exp(-dt*.012);pitchVelocity*=Math.exp(-dt*.012)}
-  const useGpu=!!gpu?.active;const resident=useGpu&&preset!=='none';if(resident&&gpuShape!==preset)prepareGpu();if(resident)gpuStart=build;let gpuCount=0;
+  const useGpu=!!gpu?.active;if(!useGpu)document.querySelector('main').classList.remove('gpu-active');const resident=useGpu&&preset!=='none';if(resident&&gpuShape!==preset)prepareGpu();if(resident)gpuStart=build;let gpuCount=0;
   const stride=1/quality;const bx=layer.width/w,by=layer.height/h;
   for(let k=0;!useGpu&&k<COUNT*quality;k++){
     const i=Math.floor(k*stride);const p=pts[i];
