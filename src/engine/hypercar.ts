@@ -1,32 +1,42 @@
 import type {Point3} from './geometry';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {Vector3,Box3,Mesh} from 'three';
 export interface HypercarFragment {position:Point3;stage:number;light:number}
-// Original parametric concept car. Coordinates are authored in KATA space.
+const URL='https://cdn.mint.gg/owned-artifacts/0394d9f28ba8057f206d31d149bc96ae3bc75f30ea3f6017eb1e48ae346dae2c';
 export async function loadHypercar(count:number):Promise<HypercarFragment[]>{
+ const key='https://kata.local/velocity-cc0-v1/'+count;
+ let cache:Cache|undefined;
+ try{cache=await caches.open('kata-velocity-cc0');const hit=await cache.match(key);if(hit){const p=new Float32Array(await hit.arrayBuffer());if(p.length===count*5)return Array.from({length:count},(_,i)=>({position:[p[i*5],p[i*5+1],p[i*5+2]],stage:p[i*5+3],light:p[i*5+4]}));}}catch{}
+ const model=await new GLTFLoader().loadAsync(URL);
+ const root=model.scene;root.updateMatrixWorld(true);
+ const bounds=new Box3().setFromObject(root),center=bounds.getCenter(new Vector3()),size=bounds.getSize(new Vector3());
+ const scale=2.85/Math.max(size.z,size.x);
+ if(!Number.isFinite(scale)||scale<=0)throw Error('Invalid vehicle geometry');
+ const triangles:number[][]=[],cdf:number[]=[];let total=0;
+ const a=new Vector3(),b=new Vector3(),c=new Vector3(),ab=new Vector3(),ac=new Vector3();
+ const longZ=size.z>=size.x;
+ function point(v:Vector3):Point3{return [(longZ?v.z-center.z:v.x-center.x)*scale,-(v.y-center.y)*scale,(longZ?v.x-center.x:v.z-center.z)*scale]}
+ try{
+ root.traverse(mesh=>{
+ if(!(mesh instanceof Mesh))return;
+ const g=mesh.geometry,pos=g.attributes.position,idx=g.index;if(!pos)return;
+ for(let j=0;j<(idx?idx.count:pos.count);j+=3){
+ a.fromBufferAttribute(pos,idx?idx.getX(j):j).applyMatrix4(mesh.matrixWorld);
+ b.fromBufferAttribute(pos,idx?idx.getX(j+1):j+1).applyMatrix4(mesh.matrixWorld);
+ c.fromBufferAttribute(pos,idx?idx.getX(j+2):j+2).applyMatrix4(mesh.matrixWorld);
+ const area=ab.subVectors(b,a).cross(ac.subVectors(c,a)).length()*.5;if(area<1e-10)continue;
+ const p=point(a),q=point(b),s=point(c),x=(p[0]+q[0]+s[0])/3,y=(p[1]+q[1]+s[1])/3,z=(p[2]+q[2]+s[2])/3;
+ const wheel=Math.abs(z)>.38&&y>.04&&Math.abs(x)>.55&&Math.abs(x)<1.25;
+ const lamp=Math.abs(x)>1.16&&Math.abs(z)>.22&&y>-.14&&y<.045;
+ const stage=lamp?.9:wheel?.25:y<-.23?.65:.08;
+ total+=area*(wheel?1.5:lamp?1.8:1);cdf.push(total);triangles.push([...p,...q,...s,stage,lamp?1:0]);
+ }
+ });
+ if(!total)throw Error('Empty vehicle geometry');
  let seed=48921;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  const result:HypercarFragment[]=[];
- // Longitudinal cross-sections: x, half-width, sill, shoulder, crown.
- const sections=[[ -1.425,.43,.15,-.015,-.08],[-1.28,.59,.21,-.10,-.16],[-.94,.65,.23,-.19,-.23],[-.61,.59,.24,-.15,-.25],[-.31,.53,.24,-.12,-.27],[.03,.55,.24,-.15,-.23],[.40,.64,.24,-.20,-.24],[.82,.66,.23,-.22,-.27],[1.16,.61,.21,-.16,-.20],[1.425,.48,.14,-.07,-.10]];
- function body(x:number,a:number):Point3{let j=0;while(j<sections.length-2&&x>sections[j+1][0])j++;const l=sections[j],r=sections[j+1],t=(x-l[0])/(r[0]-l[0]);const mix=(k:number)=>l[k]+(r[k]-l[k])*t;const w=mix(1),low=mix(2),shoulder=mix(3),crown=mix(4);const c=Math.cos(a),s=Math.sin(a);return [x,c>0?shoulder+(crown-shoulder)*c:shoulder+(low-shoulder)*(-c),w*s];}
- for(let i=0;i<count;i++){
-  const k=rand();let p:Point3,stage=.08,light=0;
-  if(k<.44){
-   let x=0,a=0;do{x=-1.425+rand()*2.85;a=rand()*Math.PI*2;p=body(x,a);}while(Math.abs(p[2])>.43&&p[1]>.015&&Math.min(Math.abs(x+.91),Math.abs(x-.86))**2+(p[1]-.13)**2<.29**2);
-  }else if(k<.48){
-   const side=rand()<.5?-1:1;const a=rand()*Math.PI*2;const q=Math.sqrt(rand());const b=body(side*1.425,a);p=[side*1.425,b[1]*q+.035*(1-q),b[2]*q];
-  }else if(k<.68){
-   const x=-.69+rand()*1.32,a=rand()*Math.PI;const u=(x+.69)/1.32;const envelope=Math.pow(Math.sin(Math.PI*u),.72);const width=.36+.06*Math.sin(Math.PI*u);p=[x,-.16-.34*envelope*Math.sin(a),width*Math.cos(a)*(.6+.4*envelope)];stage=.64;
-  }else if(k<.91){
-   const x0=rand()<.5?-.91:.86,side=rand()<.5?-1:1,a=rand()*Math.PI*2;const face=rand();let rr=.285,z=side*(.48+rand()*.17);
-   if(face<.56){rr=.285;z=side*(.46+rand()*.19);}else if(face<.86){rr=.19+rand()*.095;z=side*.655;}else{const spoke=Math.floor(rand()*5)*Math.PI*2/5+(rand()-.5)*.14;rr=.045+rand()*.15;p=[x0+Math.cos(spoke)*rr,.13+Math.sin(spoke)*rr,side*.657];result.push({position:p,stage:.25,light:0});continue;}
-   p=[x0+rr*Math.cos(a),.13+rr*Math.sin(a),z];stage=.25;
-  }else if(k<.95){
-   const side=rand()<.5?-1:1,u=rand();p=[-1.36+.23*u,-.07-.055*u+(rand()-.5)*.025,side*(.21+.32*u)];stage=.9;light=1;
-  }else if(k<.975){
-   const side=rand()<.5?-1:1,u=rand();p=[1.38-.12*u,-.095+(rand()-.5)*.022,side*(.12+.39*u)];stage=.9;light=1;
-  }else{
-   const u=rand();p=[1.08+rand()*.29,-.28+(rand()-.5)*.035,(u-.5)*1.25];stage=.55;
-  }
-  result.push({position:p,stage,light});
- }
+ for(let i=0;i<count;i++){const t=rand()*total;let l=0,h=cdf.length-1;while(l<h){const m=(l+h)>>>1;if(cdf[m]<t)l=m+1;else h=m}const q=triangles[l],r=Math.sqrt(rand()),s=rand(),wa=1-r,wb=r*(1-s),wc=r*s;result.push({position:[q[0]*wa+q[3]*wb+q[6]*wc,q[1]*wa+q[4]*wb+q[7]*wc,q[2]*wa+q[5]*wb+q[8]*wc],stage:q[9],light:q[10]});}
+ try{if(cache){const packed=new Float32Array(count*5);result.forEach((p,i)=>packed.set([...p.position,p.stage,p.light],i*5));await cache.put(key,new Response(packed.buffer));}}catch{}
  return result;
+ }finally{root.traverse(m=>{if(m instanceof Mesh){m.geometry.dispose();for(const mat of Array.isArray(m.material)?m.material:[m.material]){for(const v of Object.values(mat)){if(v&&typeof v==='object'&&'isTexture' in v&&v.isTexture&&'dispose' in v&&typeof v.dispose==='function')v.dispose()}mat.dispose()}}});}
 }
