@@ -1,4 +1,4 @@
-export type Shape = 'sphere'|'cube'|'torus'|'pyramid'|'helix'|'can'|'car';
+export type Shape = 'sphere'|'cube'|'torus'|'pyramid'|'helix'|'can'|'car'|'bike';
 export type Force = 'touch'|'attract'|'repel'|'burst'|'orbit'|'flow'|'gravity'|'compress';
 export type Matter = 'metal'|'energy'|'cubes'|'liquid'|'dust';
 export type Behavior = 'living'|'free'|'unstable';
