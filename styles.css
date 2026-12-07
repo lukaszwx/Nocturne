@@ -70,3 +70,47 @@ main.gpu-active .ambient,main.gpu-active .pulse{display:none}main.gpu-active .co
 
 /* SIGNATURE */
 .collection-heading{font:10px monospace;letter-spacing:.15em;color:#aaa;margin:14px 0 10px}.signature-heading{display:flex;justify-content:space-between;color:#e9e0d1}.signature-heading small{color:#777}#signatureList{display:grid;grid-template-columns:1fr 1fr;gap:10px}.signature-preset{position:relative;min-height:118px;background:radial-gradient(ellipse at 50% 40%,#20251b,#0c0c0c 75%);border-color:#3c4632}.signature-preset[data-preset=car]{background:radial-gradient(ellipse at 50% 40%,#25272b,#0c0c0c 75%);border-color:#383b41}.signature-preset canvas{width:120px;height:76px}.signature-preset span{font-size:11px;letter-spacing:.14em}.signature-status{position:absolute;top:8px;left:10px;color:#888;font:9px monospace}.standard-colors{display:grid;gap:10px}.venom-title{display:flex;flex-direction:column;gap:5px}.venom-title small{font:10px monospace;letter-spacing:.14em;color:#a4ff24}.venom-title strong{font-size:25px;letter-spacing:.05em}#logoControls{display:grid;gap:10px;grid-column:1/-1}.signature-swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.signature-swatches button{aspect-ratio:1;border:1px solid #ffffff45;border-radius:7px;min-height:32px}.signature-swatches button:focus-visible{outline:2px solid white;outline-offset:2px}#logoControls input[type=color]{padding:2px;background:#181818;border:1px solid #444;border-radius:6px}#logoControls label{display:flex;justify-content:space-between}#logoControls output{color:#a4ff24}#logoControls input[type=range]{accent-color:#a4ff24}#colors.venom-colors #colorSample,#colors.venom-colors #colorValue{display:none}#colors.venom-colors{grid-template-columns:1fr}#colors.venom-colors .color-head{min-height:20px}#colors.venom-colors .color-head #closeColors{min-height:32px}@media(max-width:760px){.standard-colors{grid-column:1/-1;grid-template-columns:1fr 1fr;gap:8px 18px}.standard-colors .color-swatches{grid-row:1;grid-column:1/-1}.standard-colors #wheel{grid-row:2/6!important}.standard-colors #colorLabel{grid-row:2!important}.standard-colors #hue{grid-row:3!important}.standard-colors #strengthLabel{grid-row:4!important}.standard-colors #strength{grid-row:5!important}#colors.venom-colors{max-height:84dvh}.signature-swatches button{max-width:48px;width:100%;justify-self:center}}
+
+/* CORE 04: restrained control hierarchy; no canvas or rendering changes. */
+.utility .toggle{padding-inline:10px;color:#aaa;letter-spacing:.09em;border-radius:6px}
+.utility .toggle[aria-expanded=true],.utility .toggle[aria-pressed=true]{color:#ff5940;background:#231713}
+.actions{background:#101010;border-color:#303030;border-radius:8px}
+.actions button{border-radius:4px;transition:background .18s,color .18s}
+.selector button{color:#a9a39b;transition:color .16s,background .16s;border-radius:6px}
+.selector button:hover{color:#ff5940;background:#ffffff08}
+.force-trigger{border-radius:8px;background:#101010;border-color:#353535;gap:10px}
+.force-trigger[aria-expanded=true]{border-color:#ff5940}
+.force-panel,.library,#colors{background:#101010;border-color:#343434;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#49423d #101010}
+.libhead{position:sticky;top:-18px;background:#101010;padding:8px 0;z-index:2}
+.libhead button{min-width:44px;min-height:44px}
+.collection-heading{letter-spacing:.18em}
+.signature-heading{border-top:1px solid #333;padding-top:15px}
+.signature-preset{overflow:hidden;min-height:126px;border-radius:6px}
+.signature-preset[data-preset=can]{background:radial-gradient(ellipse at 50% 36%,#26301b,#101010 76%)}
+.signature-preset[data-preset=car]{background:radial-gradient(ellipse at 50% 36%,#292d33,#101010 76%)}
+.signature-preset:after{content:attr(data-collection);position:absolute;right:10px;top:10px;color:#777;font:10px monospace}
+.signature-preset .signature-status{color:#a5a19a;letter-spacing:.06em}
+.signature-preset[data-load=loading] .signature-status{color:#ff5940;animation:status-breathe 1.2s ease-in-out infinite}
+.signature-preset[data-load=error] .signature-status{color:#ff9c79}
+.signature-preset[data-load=ready] .signature-status{color:#aaa}
+#construction[data-loading=true] #shapeName{color:#ffb29f;animation:status-breathe 1.2s ease-in-out infinite}
+@keyframes status-breathe{50%{opacity:.48}}
+.model-credits{display:grid;gap:7px;border-top:1px solid #333;padding-top:12px;margin-top:10px;font:10px/1.5 monospace;color:#999}
+.model-credits a{color:inherit;text-decoration:none}
+.model-credits a:hover{color:#ff5940}
+.force-grid button{border-radius:6px;transition:border-color .16s,background .16s,color .16s}
+.force-panel header strong{font-size:14px;letter-spacing:.08em}
+#colors input[type=range],.force-panel input[type=range]{min-height:36px}
+@media(max-width:760px){
+.top{flex-wrap:nowrap;gap:6px}.utility{gap:1px}.utility .toggle{padding-inline:7px;min-height:44px}
+.library{max-height:min(64dvh,520px);padding:14px 14px 12px;bottom:max(112px,calc(env(safe-area-inset-bottom) + 112px));border-radius:12px}
+.library .libhead{top:-14px}.library:before{display:none}
+.force-dock{bottom:max(170px,calc(env(safe-area-inset-bottom) + 170px))}
+.force-trigger{min-height:48px;padding:8px 12px}
+.force-panel{max-height:min(53dvh,460px);width:min(320px,calc(100vw - 32px));border-radius:10px;padding:12px}
+.force-grid button{min-height:58px}.force-panel header{margin-bottom:8px}
+#colors{padding-bottom:max(16px,env(safe-area-inset-bottom));border-radius:12px 12px 0 0}
+.signature-preset{min-height:106px}.signature-preset canvas{width:105px;height:66px}
+}
+@media(max-height:450px) and (max-width:900px){.force-dock{top:65px;bottom:auto}.force-panel{top:52px;bottom:auto;max-height:calc(100dvh - 130px)}.library{bottom:12px;max-height:80dvh}#colors{max-height:86dvh}}
+@media(prefers-reduced-motion:reduce){.signature-preset[data-load=loading] .signature-status,#construction[data-loading=true] #shapeName{animation:none}.actions button,.selector button,.force-grid button{transition:none}}
