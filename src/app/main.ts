@@ -16,7 +16,7 @@ async function boot(): Promise<void> {
       if (!panel) continue;
       new MutationObserver(() => {
         gsap.killTweensOf(panel);
-        if (!panel.hidden) gsap.fromTo(panel,{opacity:0},{opacity:1,duration:.22,ease:'power2.out',clearProps:'opacity'});
+        if (!panel.hidden) gsap.fromTo(panel,{opacity:0,y:10},{opacity:1,y:0,duration:.28,ease:'power3.out',clearProps:'opacity,transform'});
       }).observe(panel,{attributes:true,attributeFilter:['hidden']});
     }
   }
