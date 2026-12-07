@@ -9,7 +9,8 @@ export function ForceDock(){
  const pt=preferences.language==='pt';
  useEffect(()=>{const listener=(e:Event)=>setAvailable(!!(e as CustomEvent).detail);window.addEventListener('kata:capability',listener);return()=>window.removeEventListener('kata:capability',listener)},[]);
  useEffect(()=>{const listener=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(false)};window.addEventListener('keydown',listener);return()=>window.removeEventListener('keydown',listener)},[]);
- return <div className="force-dock"><button className="force-trigger" aria-expanded={open} aria-controls="force-panel" onClick={()=>setOpen(!open)}><span>◈</span>{pt?'Forças':'Forces'}<small>{forces.find(f=>f.id===force)?.[pt?'pt':'en']}</small></button>
+ useEffect(()=>{const close=()=>setOpen(false);window.addEventListener('kata:panel',close);const outside=(e:PointerEvent)=>{if(e.target instanceof Element&&!e.target.closest('.force-dock'))setOpen(false)};document.addEventListener('pointerdown',outside);return()=>{window.removeEventListener('kata:panel',close);document.removeEventListener('pointerdown',outside)}},[]);
+ return <div className="force-dock"><button className="force-trigger" aria-expanded={open} aria-controls="force-panel" onClick={()=>{if(!open)window.dispatchEvent(new Event('kata:force-panel'));setOpen(!open)}}><span>◈</span>{pt?'Forças':'Forces'}<small>{forces.find(f=>f.id===force)?.[pt?'pt':'en']}</small></button>
  {open&&<section id="force-panel" className="force-panel"><header><strong>{pt?'Forças':'Forces'}</strong><button aria-label={pt?'Fechar':'Close'} onClick={()=>setOpen(false)}>×</button></header>
  {!available&&<p>{pt?'A física GPU não está disponível neste dispositivo.':'GPU physics is unavailable on this device.'}</p>}
  <div className="force-grid">{forces.map(f=><button key={f.id} disabled={!available} aria-pressed={force===f.id} onClick={()=>useExperience.setState({force:f.id})}><span>{f.glyph}</span>{pt?f.pt:f.en}</button>)}</div>
