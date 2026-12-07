@@ -9,6 +9,8 @@ export function createLivingMatter(gl:WebGL2RenderingContext,count:number,target
  uniform vec2 pointer,drag;
  out vec3 nextOffset;out vec3 nextVelocity;
  void main(){
+  vec3 localForce=vec3(0.);
+  if(held>.5){
   float c=cos(yaw),s=sin(yaw),cp=cos(pitch),sp=sin(pitch);
   vec3 p=target+offset;
   vec3 view=vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c);
@@ -30,9 +32,11 @@ export function createLivingMatter(gl:WebGL2RenderingContext,count:number,target
   else if(force>6.5)action=-projected*12.;
   vec3 f=vec3(action*influence*intensity,0.);
   if(force<.5)f.z=-core*held*intensity*2.4;
-  vec3 explosion=normalize(p+vec3(.0001))*impulse*5.5;
   f.yz=mat2(cp,-sp,sp,cp)*f.yz;
-  vec3 localForce=vec3(f.x*c+f.z*s,f.y,-f.x*s+f.z*c);
+  localForce=vec3(f.x*c+f.z*s,f.y,-f.x*s+f.z*c);
+  }
+  vec3 explosion=vec3(0.);
+  if(impulse>0.)explosion=normalize(target+offset+vec3(.0001))*impulse*5.5;
   // Damped spring: more resistance as the material stretches.
   float stretch=dot(offset,offset);
   float stiffness=memory*(mix(15.,9.,held)+min(12.,stretch*5.));
@@ -69,6 +73,7 @@ export function createLivingMatter(gl:WebGL2RenderingContext,count:number,target
  const tf=gl.createTransformFeedback();if(!tf)throw Error('Living feedback allocation');
  const u=(name:string)=>gl.getUniformLocation(program,name);
  const loc={dt:u('dt'),held:u('held'),yaw:u('yaw'),pitch:u('pitch'),radius:u('radius'),force:u('force'),intensity:u('intensity'),memory:u('memory'),impulse:u('impulse'),pointer:u('pointer'),drag:u('drag')};
+ const zero=new Float32Array(count*6);
  let front=0;gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
  return {
   step(input:LivingInput){
@@ -78,6 +83,6 @@ export function createLivingMatter(gl:WebGL2RenderingContext,count:number,target
    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,null);gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK,null);gl.bindVertexArray(null);front=1-front;
   },
   bind(){gl.bindBuffer(gl.ARRAY_BUFFER,buffers[front]);gl.enableVertexAttribArray(6);gl.vertexAttribPointer(6,3,gl.FLOAT,false,24,0)},
-  reset(){gl.bindVertexArray(null);for(const buffer of buffers){gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(count*6))}gl.bindBuffer(gl.ARRAY_BUFFER,null)}
+  reset(){gl.bindVertexArray(null);for(const buffer of buffers){gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,zero)}gl.bindBuffer(gl.ARRAY_BUFFER,null)}
  };
 }
