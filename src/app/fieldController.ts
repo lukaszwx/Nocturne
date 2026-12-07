@@ -182,10 +182,12 @@ function sampleMotion(p:Fragment,progress:number,replay:boolean):Point3{const de
 function prepareGpu(){if(!gpu?.active||preset==='none')return;for(let i=0;i<COUNT;i++){const p=pts[i],d=p.target||(p.target=presetPoint(preset,p,0)),o=p.origin||d;gpu.data.set([d[0],d[1],d[2],p.v,preset==='can'&&p.can?(p.can.logo?1:0):preset==='car'&&p.car?p.car.light:p.u>.9?1:0],i*5);gpu.motionData.set([o[0],o[1],o[2],p.arcX,p.arcY,p.arcZ,p.stage],i*7)}gpu.upload(COUNT);gpuShape=preset;gpuReplay=replaying;gpuStart=build;}
 function captureAssembly(scatter=false){for(const p of pts){const q=gpu?.active&&gpuShape?sampleMotion(p,gpuStart,gpuReplay):p.current||presetPoint(previousPreset,p,last*.001);p.origin=[...q];p.target=null;p.arcX=Math.cos(p.a);p.arcY=Math.sin(p.a);p.arcZ=Math.sin(p.b);p.stage=stageFor(p,preset)}replaying=scatter;gpuShape=null;}
 function useGpuSafe(){return !!gpu?.active}
+let displayedBuild=-1;
 function render(now:number){
+ if(document.hidden){last=now;requestAnimationFrame(render);return;}
  const state=useExperience.getState();
   const raw=now-last||16;const dt=Math.min(65,raw);last=now;frameAvg+=(Math.min(raw,100)-frameAvg)*.035;if(!reduced&&++renderCount%30===0){if(frameAvg>26)quality=Math.max(.25,quality-.12);else if(frameAvg<18)quality=Math.min(1,quality+.025)}
-  const t=reduced?0:now*.001;build=Math.min(1,build+dt*.00112);if(mode==='construction')assemblyFill.style.transform='scaleX('+build+')';
+  const t=reduced?0:now*.001;build=Math.min(1,build+dt*.00112);if(mode==='construction'&&displayedBuild!==build){assemblyFill.style.transform='scaleX('+build+')';displayedBuild=build;}
   const follow=1-Math.exp(-dt*.035);
   x += (px-x)*follow; y += (py-y)*follow;
   const moving = Math.abs(px-x)+Math.abs(py-y)+Math.abs(dragX)+Math.abs(dragY);
@@ -227,7 +229,7 @@ function render(now:number){
   }
 
   if(!hold&&!reduced){const coast=Math.exp(-dt*.016);const travel=(1-coast)/(.016*16);yaw+=yawVelocity*travel;pitch=Math.max(-1.15,Math.min(1.15,pitch+pitchVelocity*travel));yawVelocity*=coast;pitchVelocity*=coast}
-  const useGpu=!!gpu?.active;if(!useGpu)query('main').classList.remove('gpu-active');const resident=useGpu&&preset!=='none';if(resident&&gpuShape!==preset)prepareGpu();if(resident)gpuStart=build;let gpuCount=0;
+  const useGpu=!!gpu?.active;if(!useGpu&&canvas.parentElement?.classList.contains('gpu-active'))canvas.parentElement.classList.remove('gpu-active');const resident=useGpu&&preset!=='none';if(resident&&gpuShape!==preset)prepareGpu();if(resident)gpuStart=build;let gpuCount=0;
   const stride=1/quality;const bx=layer.width/w,by=layer.height/h;
   for(let k=0;!useGpu&&k<COUNT*quality;k++){
     const i=Math.floor(k*stride);const p=pts[i];
@@ -302,7 +304,7 @@ function render(now:number){
     ctx.beginPath(); ctx.arc(lx,ly,14 + energy*17 + burst*22,0,Math.PI*2); ctx.stroke();
   }
 
-  if(!useGpu||!hold)cross.style.transform=`translate(${lx-w/2-8}px,${ly-h/2-8}px)`;
+  if(!useGpu)cross.style.transform=`translate(${lx-w/2-8}px,${ly-h/2-8}px)`;
   if(!useGpu) pulse.style.opacity = pulseAlpha.toFixed(3);
   if(!useGpu) pulse.style.background = `radial-gradient(circle at ${x*100}% ${y*100}%, rgba(255,91,64,${(.18+pulseAlpha*.35).toFixed(3)}), rgba(255,91,64,0) 42%)`;
 
@@ -324,8 +326,7 @@ changeMode('construction');
 window.addEventListener('kata:burst',()=>{if(gpu?.livingActive)impulse=useExperience.getState().intensity});
 window.dispatchEvent(new CustomEvent('kata:capability',{detail:!!gpu?.livingActive}));
 requestAnimationFrame(render);
-// Warm the actual model after the first frame, without changing the visible shape.
-window.setTimeout(()=>void ensureCan(),350);window.setTimeout(()=>void ensureHypercar(),1800);
+// Signature assets are loaded on selection; do not decode two models during startup.
 
 window.addEventListener('kata:force-panel',()=>{library.hidden=true;presetToggle.setAttribute('aria-expanded','false');toggleColors(false)});
 document.addEventListener('pointerdown',e=>{if(e.target instanceof Element&&e.target.closest('#art')){if(!library.hidden){library.hidden=true;presetToggle.setAttribute('aria-expanded','false')}if(!colors.hidden)toggleColors(false)}});
