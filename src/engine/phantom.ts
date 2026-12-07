@@ -2,9 +2,9 @@ import type {Point3} from './geometry';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Vector3,Box3,Mesh} from 'three';
 export interface PhantomFragment {position:Point3;stage:number;light:number}
-const URL='https://tevy.dev/models/stealth-fighter/v1/lod0.glb';
+const URL='https://cdn.mint.gg/owned-artifacts/0724d3cdefcfc97c3684dc0e549aee580a204f1054633ff777399eb6cf44ec0c';
 export async function loadPhantom(count:number):Promise<PhantomFragment[]>{
- const key='https://kata.local/phantom-cc0-v1/'+count;
+ const key='https://kata.local/phantom-cc0-v2/'+count;
  let cache:Cache|undefined;
  try{cache=await caches.open('kata-phantom-cc0');const hit=await cache.match(key);if(hit){const p=new Float32Array(await hit.arrayBuffer());if(p.length===count*5)return Array.from({length:count},(_,i)=>({position:[p[i*5],p[i*5+1],p[i*5+2]],stage:p[i*5+3],light:p[i*5+4]}));}}catch{}
  const model=await new GLTFLoader().loadAsync(URL);
